@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * the CLI.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/10/21
+ *  \date 2026/12/26
  */
 
 #ifdef HAVE_CONFIG_H
@@ -100,6 +100,10 @@ int addr_ntop(int family, const char *src, char *dst, int len)
             log_msg(LOG_ERR, "buffer too small for ether_ntoa_rz()");
             *dst = '\0';
          }
+         break;
+
+      case AF_VLAN:
+         snprintf(dst, len, "%d", *((short*) src));
          break;
 
       default:

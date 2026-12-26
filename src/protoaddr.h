@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/01
+ *  \date 2026/12/26
  */
 
 #ifndef PROTOADDR_H
@@ -36,9 +36,10 @@
 #define HWADDR_CMP(x, y) memcmp(x, y, 6)
 
 #define MAX_AGE 120
-#define PA_ROUTER 1
-#define PA_CLIENT 2
+#define PA_ROUTER 0x1000
+#define PA_CLIENT 0x2000
 
+#define AF_VLAN (AF_MAX + 1)
 
 typedef struct proto_addr
 {

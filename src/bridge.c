@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * between the 3 interfaces.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/06
+ *  \date 2026/12/26
  */
 
 #ifdef HAVE_CONFIG_H
@@ -187,6 +187,7 @@ int handle_udp(const struct udphdr *uh, int len, char *UNUSED(dst), int UNUSED(s
 int proc_src_addr(if_info_t *ii, const char *buf, int len)
 {
    struct ether_header *eh = (struct ether_header*) buf;
+   char *eh_data = (char*) (eh + 1);
    struct ether_arp *ah;
    struct iphdr *ih;
    struct ip6_hdr *i6h;
@@ -195,6 +196,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    void *addr;
    //char addrstr[32];
    int flags = 0;
+   short vlan = 0;
 
    if (len < (int) sizeof(*eh))
    {
@@ -211,6 +213,13 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    }
    //ether_ntoa_rz(addr, addrstr);
 
+   if (ntohs(eh->ether_type) == ETHERTYPE_VLAN)
+   {
+      short *vh = (short*) (eh + 1);
+      vlan = ntohs(*vh) & 0x0fff;
+      eh_data += 4;
+   }
+
    switch (ntohs(eh->ether_type))
    {
       case ETHERTYPE_ARP:
@@ -218,7 +227,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
             break;
 
          //log_msg(LOG_DEBUG, "%s: src = %s, ethertype = 0x%04x", ii->ifname, addrstr, ntohs(eh->ether_type));
-         ah = (struct ether_arp*) (eh + 1);
+         ah = (struct ether_arp*) eh_data;
          if (ah->arp_hrd == htons(ARPHRD_ETHER) && ah->arp_pro == htons(ETHERTYPE_IP) && (ah->arp_op == htons(ARPOP_REQUEST) || ah->arp_op == htons(ARPOP_REPLY)))
          {
             family = AF_INET;
@@ -230,7 +239,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          len -= sizeof(*ih);
          if (len < 0)
             break;
-         ih = (struct iphdr*) (eh + 1);
+         ih = (struct iphdr*) eh_data;
 
          // is Ethernet destination multicast?
          if (eh->ether_dst[0] & 1 && ih->saddr != INADDR_ANY)
@@ -251,7 +260,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          if (len < (int) sizeof(*i6h))
             break;
 
-         i6h = (struct ip6_hdr*) (eh + 1);
+         i6h = (struct ip6_hdr*) eh_data;
          // check for link local multicasts
          if (IN6_IS_ADDR_MC_LINKLOCAL(&i6h->ip6_dst) && !IN6_IS_ADDR_UNSPECIFIED(&i6h->ip6_src))
          {
@@ -287,7 +296,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
 
    // collect only addresses of ARP/NDP (not any frame)
    //if (family != AF_PACKET)
-      (void) update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags);
+      (void) update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
 
    return FI_ACCEPT;
 }

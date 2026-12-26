@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/01
+ *  \date 2026/12/26
  */
 
 #ifdef HAVE_CONFIG_H
@@ -104,6 +104,9 @@ int addr_size(int family)
 
       case AF_PACKET:
          return 6;
+
+      case AF_VLAN:
+         return 2;
 
       default:
          return 0;
@@ -198,8 +201,14 @@ int update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *a
 {
    int i;
 
+   short vlan = flags & 0xfff;
+   flags &= ~0xfff;
+
    pthread_mutex_lock(&pa->mutex);
    if ((i = update_entry(pa, AF_PACKET, hwaddr, flags)) == -1)
+      goto ut_exit;
+
+   if (vlan && (i = update_entry(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
       goto ut_exit;
 
    if (family != AF_PACKET)
