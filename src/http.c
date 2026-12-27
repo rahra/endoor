@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -19,10 +19,11 @@
  * This file contains the HTTP protocol handling.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/19
+ *  \date 2026/12/27
  */
 
 #include <stdio.h>
+#include <time.h>
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
@@ -72,6 +73,7 @@ int handle_request(int fd, if_info_t *ii)
    char *url = "/api/v1/";
    json_t J;
    int method = 0;
+   time_t ts = time(NULL);
 
    log_msg(LOG_DEBUG, "handling HTTP request on %d", fd);
    if ((len = read(fd, buf, sizeof(buf))) == -1)
@@ -118,7 +120,7 @@ int handle_request(int fd, if_info_t *ii)
    {
       code = 200;
       jochar(&J, '{');
-      jint(&J, "curtime", time(NULL), 1);
+      jint(&J, "curtime", ts, 1);
       jpalist(&J, &ii->mtbl, 1);
       junsep(&J);
       jcchar(&J, '}');
@@ -128,15 +130,36 @@ int handle_request(int fd, if_info_t *ii)
 hr_exit:
    log_msg(LOG_INFO, "sending HTTP response %d", code);
 
-   if (code != 200)
-      J.len = 0;
+   if (code == 200)
+   {
+      struct tm gmt;
+      static const char *DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+      static const char *MONTHS[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+      gmtime_r(&ts, &gmt);
 
-   len = snprintf(buf, sizeof(buf), "%s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n", status(code), J.len);
+      len = snprintf(buf, sizeof(buf), "%s\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: application/json\r\nContent-Length: %d\r\nExpires: %s, %02d %s %04d %02d:%02d:%02d GMT\r\n\r\n",
+            status(code), J.len,
+            DAYS[gmt.tm_wday], gmt.tm_mday, MONTHS[gmt.tm_mon], gmt.tm_year + 1900, gmt.tm_hour, gmt.tm_min, gmt.tm_sec);
+   }
+   else
+   {
+      len = snprintf(buf, sizeof(buf), "%s\r\nContent-Type: application/json\r\n\r\n{\"message\": \"%s\"}", status(code), status(code));
+      J.len = 0;
+   }
+
+   // safety check
    if (len >= (int) sizeof(buf))
       len = sizeof(buf);
-   write(fd, buf, len);
+
+   // send HTTP header
+   if (write(fd, buf, len) == -1)
+      log_msg(LOG_ERR, "failed to write to HTTP client on %d: %s", fd, strerror(errno));
+
+   // send HTTP body
    if (method == METHOD_GET)
-      write(fd, J.buf, J.len);
+      if (write(fd, J.buf, J.len) == -1)
+         log_msg(LOG_ERR, "failed to write to HTTP client on %d: %s", fd, strerror(errno));
+
    return 0;
 }
 
