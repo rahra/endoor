@@ -1,55 +1,1855 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-   <meta charset="UTF-8">
-   <meta http-equiv="refresh" content="300">
-   <title>Endoor Address List</title>
-<style>
-:root {
-  color-scheme: light dark;
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Address Hierarchy Viewer</title>
+    <style>
+        /* =========================================================
+           Design Tokens & Theme Variables (Light & Dark Mode)
+           ========================================================= */
+        :root {
+            --bg-body: #f4f6f9;
+            --bg-surface: #ffffff;
+            --bg-surface-alt: #f8fafc;
+            --bg-hover: #f1f5f9;
+            --border-color: #e2e8f0;
+            --border-subtle: #edf2f7;
 
-  --bg-color: #ffffff;
-  --text-color: #333333;
-  --known-bg: #a4ffac;
-  --unknown-bg: #ff8183;
-  --offline-bg: #f0f0f0;
-}
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-color: #121212;
-    --text-color: #e0e0e0;
-    --known-bg: #5bb161;
-    --unknown-bg: #9f5052;
-  --offline-bg: #303030;
-  }
-}
+            --accent-primary: #2563eb;
+            --accent-primary-hover: #1d4ed8;
+            --accent-text: #ffffff;
 
-body {
-  background-color: var(--bg-color);
-  color: var(--text-color);
-  font-family: system-ui, -apple-system, sans-serif;
-  margin: 0;
-  padding: 2rem;
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
+            /* Badge Colors - Light */
+            --badge-mac-bg: #eef2ff;
+            --badge-mac-text: #3730a3;
+            --badge-mac-border: #c7d2fe;
 
-.mac-known {
-   background-color: var(--known-bg);
-}
+            --badge-vlan-bg: #fffbeb;
+            --badge-vlan-text: #92400e;
+            --badge-vlan-border: #fde68a;
 
-.mac-unknown {
-   background-color: var(--unknown-bg);
-}
+            --badge-ipv4-bg: #ecfdf5;
+            --badge-ipv4-text: #065f46;
+            --badge-ipv4-border: #a7f3d0;
 
-.mac-offline {
-   background-color: var(--offline-bg);
-}
-</style>
+            --badge-ipv6-bg: #f0f9ff;
+            --badge-ipv6-text: #075985;
+            --badge-ipv6-border: #bae6fd;
+
+            --badge-other-bg: #f1f5f9;
+            --badge-other-text: #334155;
+            --badge-other-border: #cbd5e1;
+
+            /* Status Banners */
+            --banner-error-bg: #fef2f2;
+            --banner-error-border: #fecaca;
+            --banner-error-text: #991b1b;
+
+            --banner-info-bg: #eff6ff;
+            --banner-info-border: #bfdbfe;
+            --banner-info-text: #1e40af;
+
+            /* Known Device Highlight - Light */
+            --known-row-bg: rgba(16, 185, 129, 0.08);
+            --known-row-hover: rgba(16, 185, 129, 0.14);
+            --known-text: #065f46;
+            --known-name-bg: #d1fae5;
+            --known-name-border: #6ee7b7;
+
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        /* Automatic Dark Mode via OS Preference */
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-theme="light"]) {
+                --bg-body: #0b1120;
+                --bg-surface: #111827;
+                --bg-surface-alt: #161f33;
+                --bg-hover: #1e293b;
+                --border-color: #263248;
+                --border-subtle: #1e293b;
+
+                --text-primary: #f1f5f9;
+                --text-secondary: #cbd5e1;
+                --text-muted: #94a3b8;
+
+                --accent-primary: #3b82f6;
+                --accent-primary-hover: #2563eb;
+                --accent-text: #ffffff;
+
+                /* Badge Colors - Dark */
+                --badge-mac-bg: rgba(99, 102, 241, 0.16);
+                --badge-mac-text: #a5b4fc;
+                --badge-mac-border: rgba(99, 102, 241, 0.35);
+
+                --badge-vlan-bg: rgba(245, 158, 11, 0.16);
+                --badge-vlan-text: #fcd34d;
+                --badge-vlan-border: rgba(245, 158, 11, 0.35);
+
+                --badge-ipv4-bg: rgba(16, 185, 129, 0.16);
+                --badge-ipv4-text: #6ee7b7;
+                --badge-ipv4-border: rgba(16, 185, 129, 0.35);
+
+                --badge-ipv6-bg: rgba(14, 165, 233, 0.16);
+                --badge-ipv6-text: #7dd3fc;
+                --badge-ipv6-border: rgba(14, 165, 233, 0.35);
+
+                --badge-other-bg: rgba(148, 163, 184, 0.16);
+                --badge-other-text: #cbd5e1;
+                --badge-other-border: rgba(148, 163, 184, 0.35);
+
+                --banner-error-bg: rgba(239, 68, 68, 0.12);
+                --banner-error-border: rgba(239, 68, 68, 0.35);
+                --banner-error-text: #fca5a5;
+
+                --banner-info-bg: rgba(59, 130, 246, 0.12);
+                --banner-info-border: rgba(59, 130, 246, 0.35);
+                --banner-info-text: #93c5fd;
+
+                /* Known Device Highlight - Dark */
+                --known-row-bg: rgba(16, 185, 129, 0.11);
+                --known-row-hover: rgba(16, 185, 129, 0.18);
+                --known-text: #6ee7b7;
+                --known-name-bg: rgba(16, 185, 129, 0.18);
+                --known-name-border: rgba(16, 185, 129, 0.4);
+
+                --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+                --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+            }
+        }
+
+        /* Manual Dark Mode Override */
+        :root[data-theme="dark"] {
+            --bg-body: #0b1120;
+            --bg-surface: #111827;
+            --bg-surface-alt: #161f33;
+            --bg-hover: #1e293b;
+            --border-color: #263248;
+            --border-subtle: #1e293b;
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --accent-primary: #3b82f6;
+            --accent-primary-hover: #2563eb;
+            --accent-text: #ffffff;
+
+            --badge-mac-bg: rgba(99, 102, 241, 0.16);
+            --badge-mac-text: #a5b4fc;
+            --badge-mac-border: rgba(99, 102, 241, 0.35);
+
+            --badge-vlan-bg: rgba(245, 158, 11, 0.16);
+            --badge-vlan-text: #fcd34d;
+            --badge-vlan-border: rgba(245, 158, 11, 0.35);
+
+            --badge-ipv4-bg: rgba(16, 185, 129, 0.16);
+            --badge-ipv4-text: #6ee7b7;
+            --badge-ipv4-border: rgba(16, 185, 129, 0.35);
+
+            --badge-ipv6-bg: rgba(14, 165, 233, 0.16);
+            --badge-ipv6-text: #7dd3fc;
+            --badge-ipv6-border: rgba(14, 165, 233, 0.35);
+
+            --badge-other-bg: rgba(148, 163, 184, 0.16);
+            --badge-other-text: #cbd5e1;
+            --badge-other-border: rgba(148, 163, 184, 0.35);
+
+            --banner-error-bg: rgba(239, 68, 68, 0.12);
+            --banner-error-border: rgba(239, 68, 68, 0.35);
+            --banner-error-text: #fca5a5;
+
+            --banner-info-bg: rgba(59, 130, 246, 0.12);
+            --banner-info-border: rgba(59, 130, 246, 0.35);
+            --banner-info-text: #93c5fd;
+
+            --known-row-bg: rgba(16, 185, 129, 0.11);
+            --known-row-hover: rgba(16, 185, 129, 0.18);
+            --known-text: #6ee7b7;
+            --known-name-bg: rgba(16, 185, 129, 0.18);
+            --known-name-border: rgba(16, 185, 129, 0.4);
+
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        /* =========================================================
+           Base Reset & Layout
+           ========================================================= */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
+        /* =========================================================
+           Header
+           ========================================================= */
+        .app-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-md);
+            background: var(--accent-primary);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-subtitle {
+            margin: 2px 0 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .server-time-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            font-family: var(--font-mono);
+            box-shadow: var(--shadow-sm);
+            white-space: nowrap;
+        }
+
+        .server-time-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            flex-shrink: 0;
+        }
+
+        .server-time-label {
+            font-family: var(--font-sans);
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.04em;
+        }
+
+        /* =========================================================
+           Filter Chips
+           ========================================================= */
+        .filter-chips {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chip-btn {
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-surface-alt);
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .chip-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .chip-btn.active {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: var(--accent-text);
+        }
+
+        /* =========================================================
+           Controls Card (URL Input + Buttons)
+           ========================================================= */
+        .controls-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            flex: 1 1 300px;
+            background: var(--bg-surface-alt);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .input-group:focus-within {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .input-prefix {
+            padding: 8px 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            background: var(--bg-hover);
+            border-right: 1px solid var(--border-color);
+            user-select: none;
+        }
+
+        .text-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            padding: 9px 12px;
+            outline: none;
+        }
+
+        .search-input {
+            font-family: var(--font-sans);
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        button {
+            font-family: var(--font-sans);
+            font-size: 0.85rem;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            padding: 9px 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: var(--bg-hover);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: var(--accent-text);
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-primary-hover);
+            border-color: var(--accent-primary-hover);
+        }
+
+        /* =========================================================
+           Status Banner
+           ========================================================= */
+        .status-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            border: 1px solid transparent;
+            margin-bottom: 16px;
+            font-size: 0.88rem;
+        }
+
+        .status-banner.visible {
+            display: flex;
+        }
+
+        .status-banner.error {
+            background: var(--banner-error-bg);
+            border-color: var(--banner-error-border);
+            color: var(--banner-error-text);
+        }
+
+        .status-banner.info {
+            background: var(--banner-info-bg);
+            border-color: var(--banner-info-border);
+            color: var(--banner-info-text);
+        }
+
+        .status-message {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* =========================================================
+           Stats Summary Bar
+           ========================================================= */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .stat-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+
+        /* =========================================================
+           Data Table Card
+           ========================================================= */
+        .table-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        thead th {
+            background: var(--bg-surface-alt);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border-subtle);
+            transition: background-color 0.12s ease;
+        }
+
+        tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background: var(--bg-hover);
+        }
+
+        tbody tr.known-device-row {
+            background: var(--known-row-bg);
+        }
+
+        tbody tr.known-device-row:hover {
+            background: var(--known-row-hover);
+        }
+
+        tbody tr.known-device-row td,
+        tbody tr.known-device-row .addr-text,
+        tbody tr.known-device-row .time-primary,
+        tbody tr.known-device-row .time-sub,
+        tbody tr.known-device-row .count-pill {
+            color: var(--known-text);
+        }
+
+        tbody tr.known-device-row .count-pill {
+            border-color: var(--known-name-border);
+            background: var(--known-name-bg);
+        }
+
+        .device-name-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: var(--known-name-bg);
+            color: var(--known-text);
+            border: 1px solid var(--known-name-border);
+            white-space: nowrap;
+        }
+
+        tbody td {
+            padding: 11px 16px;
+            vertical-align: middle;
+            font-size: 0.9rem;
+        }
+
+        /* Tree indentation & toggle caret */
+        .addr-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 240px;
+        }
+
+        .tree-indent {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .tree-line {
+            width: 20px;
+            height: 28px;
+            border-left: 1px dashed var(--border-color);
+            margin-left: 9px;
+            display: inline-block;
+        }
+
+        .toggle-btn {
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border-radius: 5px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .toggle-btn:hover {
+            background: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .toggle-spacer {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .caret-icon {
+            transition: transform 0.15s ease;
+        }
+
+        .toggle-btn[aria-expanded="true"] .caret-icon {
+            transform: rotate(90deg);
+        }
+
+        /* Click-to-copy Address */
+        .addr-text {
+            font-family: var(--font-mono);
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .addr-text:hover {
+            background: var(--border-subtle);
+            color: var(--accent-primary);
+        }
+
+        .addr-text.copied {
+            background: var(--badge-ipv4-bg);
+            color: var(--badge-ipv4-text);
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            border: 1px solid transparent;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+
+        .badge-mac {
+            background: var(--badge-mac-bg);
+            color: var(--badge-mac-text);
+            border-color: var(--badge-mac-border);
+        }
+
+        .badge-vlan {
+            background: var(--badge-vlan-bg);
+            color: var(--badge-vlan-text);
+            border-color: var(--badge-vlan-border);
+        }
+
+        .badge-ipv4 {
+            background: var(--badge-ipv4-bg);
+            color: var(--badge-ipv4-text);
+            border-color: var(--badge-ipv4-border);
+        }
+
+        .badge-ipv6 {
+            background: var(--badge-ipv6-bg);
+            color: var(--badge-ipv6-text);
+            border-color: var(--badge-ipv6-border);
+        }
+
+        .badge-other {
+            background: var(--badge-other-bg);
+            color: var(--badge-other-text);
+            border-color: var(--badge-other-border);
+        }
+
+        /* Timestamp Cell */
+        .time-primary {
+            font-family: var(--font-mono);
+            font-size: 0.84rem;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .time-sub {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Children Count Pill */
+        .count-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 26px;
+            height: 22px;
+            padding: 0 7px;
+            border-radius: 999px;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            font-weight: 600;
+            background: var(--bg-surface-alt);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        .count-zero {
+            color: var(--text-muted);
+            opacity: 0.6;
+        }
+
+        /* Empty / Loading States */
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state h3 {
+            margin: 0 0 6px;
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+
+        .empty-state p {
+            margin: 0;
+            font-size: 0.88rem;
+        }
+
+        /* Subtle Toast for Copy Feedback */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--text-primary);
+            color: var(--bg-surface);
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 0.85rem;
+            font-weight: 500;
+            box-shadow: var(--shadow-md);
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 1000;
+        }
+
+        .toast.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Responsive Tweaks */
+        @media (max-width: 640px) {
+            .container {
+                padding: 16px 12px 36px;
+            }
+            .addr-cell {
+                min-width: 200px;
+            }
+        }
+    </style>
 </head>
 <body>
-   <table></table>
-   <script src="dump-table.js"></script>
+    <div class="container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                        <rect x="3" y="17" width="6" height="4" rx="1"></rect>
+                        <rect x="15" y="17" width="6" height="4" rx="1"></rect>
+                        <path d="M12 7v5"></path>
+                        <path d="M6 17v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">Network Address Hierarchy</h1>
+                    <p class="brand-subtitle">MAC (17) &rarr; VLAN (47) / IPv4 (2) / IPv6 (10) Dump Inspector</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="server-time-pill" id="serverTimePill" title="Server timestamp (curtime)">
+                    <span class="server-time-dot" aria-hidden="true"></span>
+                    <span class="server-time-label">Server</span>
+                    <span id="serverTimeValue">—</span>
+                </div>
+                <button type="button" id="themeToggleBtn" title="Toggle light/dark theme">
+                    <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <span id="themeLabel">Theme</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Controls -->
+        <section class="controls-card" aria-label="Data controls">
+            <div class="controls-row">
+                <div class="input-group">
+                    <span class="input-prefix">GET</span>
+                    <input
+                        type="url"
+                        id="apiUrlInput"
+                        class="text-input"
+                        value="http://localhost:8880/api/v1/dump"
+                        placeholder="http://localhost:8880/api/v1/dump"
+                        aria-label="API Endpoint URL"
+                    >
+                </div>
+                <div class="input-group">
+                    <span class="input-prefix">KNOWN</span>
+                    <input
+                        type="url"
+                        id="knownUrlInput"
+                        class="text-input"
+                        value="http://localhost/addressmon/known_devs.json"
+                        placeholder="http://localhost/addressmon/known_devs.json"
+                        aria-label="Known Devices JSON URL"
+                    >
+                </div>
+                <div class="btn-group">
+                    <button type="button" id="fetchBtn" class="btn-primary">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                            <path d="M16 16h5v5"></path>
+                        </svg>
+                        Fetch / Refresh
+                    </button>
+                    <button type="button" id="demoBtn">
+                        Load Demo Data
+                    </button>
+                </div>
+            </div>
+
+            <div class="controls-row">
+                <div class="input-group">
+                    <span class="input-prefix">Filter</span>
+                    <input
+                        type="search"
+                        id="searchInput"
+                        class="text-input search-input"
+                        placeholder="Search by address (MAC, IP, VLAN) or type (e.g. ipv6, 47)..."
+                        aria-label="Filter addresses"
+                    >
+                </div>
+                <div class="btn-group">
+                    <button type="button" id="expandAllBtn">Expand All</button>
+                    <button type="button" id="collapseAllBtn">Collapse All</button>
+                </div>
+            </div>
+
+            <div class="filter-chips" id="typeFilterChips" role="group" aria-label="Filter by address type">
+                <button type="button" class="chip-btn active" data-type="all">All Types</button>
+                <button type="button" class="chip-btn" data-type="17">MAC (17)</button>
+                <button type="button" class="chip-btn" data-type="47">VLAN (47)</button>
+                <button type="button" class="chip-btn" data-type="2">IPv4 (2)</button>
+                <button type="button" class="chip-btn" data-type="10">IPv6 (10)</button>
+            </div>
+        </section>
+
+        <!-- Status Banner -->
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite">
+            <div id="statusMessage" class="status-message"></div>
+            <div id="statusAction"></div>
+        </div>
+
+        <!-- Stats Summary -->
+        <section class="stats-grid" aria-label="Address counts summary">
+            <div class="stat-card">
+                <div>
+                    <div class="stat-label">MAC (17)</div>
+                    <div class="stat-value" id="statMac">0</div>
+                </div>
+                <span class="badge badge-mac">L2</span>
+            </div>
+            <div class="stat-card">
+                <div>
+                    <div class="stat-label">VLAN (47)</div>
+                    <div class="stat-value" id="statVlan">0</div>
+                </div>
+                <span class="badge badge-vlan">TAG</span>
+            </div>
+            <div class="stat-card">
+                <div>
+                    <div class="stat-label">IPv4 (2)</div>
+                    <div class="stat-value" id="statIpv4">0</div>
+                </div>
+                <span class="badge badge-ipv4">v4</span>
+            </div>
+            <div class="stat-card">
+                <div>
+                    <div class="stat-label">IPv6 (10)</div>
+                    <div class="stat-value" id="statIpv6">0</div>
+                </div>
+                <span class="badge badge-ipv6">v6</span>
+            </div>
+        </section>
+
+        <!-- Tree Table -->
+        <main class="table-card">
+            <div class="table-wrapper">
+                <table id="hierarchyTable">
+                    <thead>
+                        <tr>
+                            <th>Address</th>
+                            <th>Type</th>
+                            <th>Last Update</th>
+                            <th style="text-align: right;">Children</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty-state">
+                                    <h3>Initializing...</h3>
+                                    <p>Attempting to fetch data from the configured endpoint.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Copy Toast Notification -->
+    <div id="toast" class="toast" role="alert" aria-live="assertive">Copied to clipboard</div>
+
+    <script>
+        (function ()
+        {
+            "use strict";
+
+            // ---------------------------------------------------------
+            // Constants & Type Metadata
+            // ---------------------------------------------------------
+            const TYPE_MAP = {
+                17: { label: "MAC", className: "badge-mac" },
+                2: { label: "IPv4", className: "badge-ipv4" },
+                10: { label: "IPv6", className: "badge-ipv6" },
+                47: { label: "VLAN", className: "badge-vlan" }
+            };
+
+            // Application State
+            const state = {
+                rawData: [],
+                curtime: null,
+                knownDevices: new Map(),
+                expandedNodes: new Set(),
+                searchQuery: "",
+                activeTypeFilter: "all",
+                isDemo: false
+            };
+
+            // DOM Elements
+            const apiUrlInput = document.getElementById("apiUrlInput");
+            const knownUrlInput = document.getElementById("knownUrlInput");
+            const fetchBtn = document.getElementById("fetchBtn");
+            const demoBtn = document.getElementById("demoBtn");
+            const searchInput = document.getElementById("searchInput");
+            const typeFilterChips = document.getElementById("typeFilterChips");
+            const expandAllBtn = document.getElementById("expandAllBtn");
+            const collapseAllBtn = document.getElementById("collapseAllBtn");
+            const themeToggleBtn = document.getElementById("themeToggleBtn");
+            const themeLabel = document.getElementById("themeLabel");
+            const serverTimeValue = document.getElementById("serverTimeValue");
+            const statusBanner = document.getElementById("statusBanner");
+            const statusMessage = document.getElementById("statusMessage");
+            const statusAction = document.getElementById("statusAction");
+            const tableBody = document.getElementById("tableBody");
+            const toastEl = document.getElementById("toast");
+
+            const statMacEl = document.getElementById("statMac");
+            const statVlanEl = document.getElementById("statVlan");
+            const statIpv4El = document.getElementById("statIpv4");
+            const statIpv6El = document.getElementById("statIpv6");
+
+            let toastTimer = null;
+
+            // ---------------------------------------------------------
+            // Sample Demo Data (Realistic Network Hierarchy)
+            // ---------------------------------------------------------
+            function createDemoData()
+            {
+                const curtime = Math.floor(Date.now() / 1000);
+                return {
+                    curtime: curtime,
+                    knownDevices: [
+                        { addr: "00:1a:2b:3c:4d:5e", name: "Core Switch 01" },
+                        { addr: "52:54:00:12:34:56", name: "Dev VM - Ubuntu" }
+                    ],
+                    addresses: [
+                        {
+                            type: 17,
+                            addr: "00:1a:2b:3c:4d:5e",
+                            time: curtime - 42,
+                            addresses: [
+                                {
+                                    type: 2,
+                                    addr: "192.168.1.10",
+                                    time: curtime - 42,
+                                    addresses: []
+                                },
+                                {
+                                    type: 10,
+                                    addr: "fe80::21a:2bff:fe3c:4d5e",
+                                    time: curtime - 115,
+                                    addresses: []
+                                },
+                                {
+                                    type: 47,
+                                    addr: "100",
+                                    time: curtime - 60,
+                                    addresses: [
+                                        {
+                                            type: 2,
+                                            addr: "10.100.0.14",
+                                            time: curtime - 60,
+                                            addresses: []
+                                        },
+                                        {
+                                            type: 10,
+                                            addr: "2001:db8:100::14",
+                                            time: curtime - 310,
+                                            addresses: []
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            type: 17,
+                            addr: "d8:bb:c1:9a:04:f2",
+                            time: curtime - 240,
+                            addresses: [
+                                {
+                                    type: 47,
+                                    addr: "20",
+                                    time: curtime - 240,
+                                    addresses: [
+                                        {
+                                            type: 2,
+                                            addr: "10.20.1.55",
+                                            time: curtime - 240,
+                                            addresses: []
+                                        }
+                                    ]
+                                },
+                                {
+                                    type: 47,
+                                    addr: "30",
+                                    time: curtime - 820,
+                                    addresses: [
+                                        {
+                                            type: 2,
+                                            addr: "10.30.1.55",
+                                            time: curtime - 820,
+                                            addresses: []
+                                        },
+                                        {
+                                            type: 10,
+                                            addr: "2001:db8:30::55",
+                                            time: curtime - 1400,
+                                            addresses: []
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            type: 17,
+                            addr: "52:54:00:12:34:56",
+                            time: curtime - 3650,
+                            addresses: [
+                                {
+                                    type: 2,
+                                    addr: "192.168.122.8",
+                                    time: curtime - 3650,
+                                    addresses: []
+                                }
+                            ]
+                        },
+                        {
+                            type: 17,
+                            addr: "b4:2e:99:4f:88:11",
+                            time: curtime - 18,
+                            addresses: []
+                        }
+                    ]
+                };
+            }
+
+            // ---------------------------------------------------------
+            // Helper Functions
+            // ---------------------------------------------------------
+            function normalizeMac(addr)
+            {
+                return String(addr || "").trim().toLowerCase();
+            }
+
+            function buildKnownDevicesMap(list)
+            {
+                const map = new Map();
+                if (!Array.isArray(list))
+                {
+                    return map;
+                }
+                for (let i = 0; i < list.length; i++)
+                {
+                    const item = list[i];
+                    if (item && item.addr && item.name)
+                    {
+                        map.set(normalizeMac(item.addr), String(item.name));
+                    }
+                }
+                return map;
+            }
+
+            function getKnownDeviceName(node)
+            {
+                if (!node || node.type !== 17)
+                {
+                    return null;
+                }
+                return state.knownDevices.get(normalizeMac(node.addr)) || null;
+            }
+
+            function updateServerTimeDisplay(curtime)
+            {
+                if (typeof curtime !== "number" || Number.isNaN(curtime) || curtime <= 0)
+                {
+                    serverTimeValue.textContent = "—";
+                    return;
+                }
+                const date = new Date(curtime * 1000);
+                serverTimeValue.textContent = date.toLocaleString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                });
+            }
+
+            function getTypeMeta(typeCode)
+            {
+                if (Object.prototype.hasOwnProperty.call(TYPE_MAP, typeCode))
+                {
+                    return TYPE_MAP[typeCode];
+                }
+                return { label: "UNKNOWN", className: "badge-other" };
+            }
+
+            function formatTimestamp(unixSeconds)
+            {
+                if (typeof unixSeconds !== "number" || Number.isNaN(unixSeconds) || unixSeconds <= 0)
+                {
+                    return { formatted: "—", relative: "" };
+                }
+
+                const date = new Date(unixSeconds * 1000);
+                const formatted = date.toLocaleString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                });
+
+                const referenceTime = (typeof state.curtime === "number" && !Number.isNaN(state.curtime) && state.curtime > 0)
+                    ? state.curtime
+                    : Math.floor(Date.now() / 1000);
+
+                const diffSec = referenceTime - unixSeconds;
+                let relative = "";
+                if (diffSec < 0)
+                {
+                    relative = "in the future";
+                }
+                else if (diffSec < 60)
+                {
+                    relative = `${diffSec}s ago`;
+                }
+                else if (diffSec < 3600)
+                {
+                    relative = `${Math.floor(diffSec / 60)}m ago`;
+                }
+                else if (diffSec < 86400)
+                {
+                    relative = `${Math.floor(diffSec / 3600)}h ago`;
+                }
+                else
+                {
+                    relative = `${Math.floor(diffSec / 86400)}d ago`;
+                }
+
+                return { formatted: formatted, relative: relative };
+            }
+
+            function showToast(message)
+            {
+                toastEl.textContent = message;
+                toastEl.classList.add("visible");
+                if (toastTimer)
+                {
+                    clearTimeout(toastTimer);
+                }
+                toastTimer = setTimeout(function ()
+                {
+                    toastEl.classList.remove("visible");
+                }, 1800);
+            }
+
+            function copyToClipboard(text, element)
+            {
+                const onSuccess = function ()
+                {
+                    element.classList.add("copied");
+                    showToast(`Copied: ${text}`);
+                    setTimeout(function ()
+                    {
+                        element.classList.remove("copied");
+                    }, 900);
+                };
+
+                try
+                {
+                    const textarea = document.createElement("textarea");
+                    textarea.value = text;
+                    textarea.setAttribute("readonly", "");
+                    textarea.style.position = "fixed";
+                    textarea.style.opacity = "0";
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(textarea);
+                    onSuccess();
+                }
+                catch (err)
+                {
+                    showToast("Failed to copy address");
+                }
+            }
+
+            function showBanner(type, messageHtml, actionButton)
+            {
+                statusBanner.className = `status-banner visible ${type}`;
+                statusMessage.innerHTML = messageHtml;
+                statusAction.innerHTML = "";
+                if (actionButton)
+                {
+                    statusAction.appendChild(actionButton);
+                }
+            }
+
+            function hideBanner()
+            {
+                statusBanner.className = "status-banner";
+                statusMessage.innerHTML = "";
+                statusAction.innerHTML = "";
+            }
+
+            // ---------------------------------------------------------
+            // Stats Calculation
+            // ---------------------------------------------------------
+            function calculateStats(nodes)
+            {
+                const counts = { mac: 0, vlan: 0, ipv4: 0, ipv6: 0 };
+
+                function traverse(list)
+                {
+                    if (!Array.isArray(list))
+                    {
+                        return;
+                    }
+                    for (let i = 0; i < list.length; i++)
+                    {
+                        const node = list[i];
+                        if (node.type === 17)
+                        {
+                            counts.mac++;
+                        }
+                        else if (node.type === 47)
+                        {
+                            counts.vlan++;
+                        }
+                        else if (node.type === 2)
+                        {
+                            counts.ipv4++;
+                        }
+                        else if (node.type === 10)
+                        {
+                            counts.ipv6++;
+                        }
+
+                        if (Array.isArray(node.addresses) && node.addresses.length > 0)
+                        {
+                            traverse(node.addresses);
+                        }
+                    }
+                }
+
+                traverse(nodes);
+                statMacEl.textContent = String(counts.mac);
+                statVlanEl.textContent = String(counts.vlan);
+                statIpv4El.textContent = String(counts.ipv4);
+                statIpv6El.textContent = String(counts.ipv6);
+            }
+
+            // ---------------------------------------------------------
+            // Filtering Logic (Preserves Parent Context)
+            // ---------------------------------------------------------
+            function filterNodes(nodes, query, typeFilter)
+            {
+                const normalized = query.trim().toLowerCase();
+                const hasQuery = normalized.length > 0;
+                const hasTypeFilter = typeFilter !== "all";
+                const targetType = hasTypeFilter ? Number(typeFilter) : null;
+
+                if (!hasQuery && !hasTypeFilter)
+                {
+                    return nodes;
+                }
+
+                const result = [];
+                for (let i = 0; i < nodes.length; i++)
+                {
+                    const node = nodes[i];
+                    const meta = getTypeMeta(node.type);
+                    const knownName = getKnownDeviceName(node);
+                    const addrMatch = !hasQuery || String(node.addr || "").toLowerCase().includes(normalized);
+                    const nameMatch = !hasQuery || (knownName !== null && knownName.toLowerCase().includes(normalized));
+                    const typeCodeMatch = !hasQuery || String(node.type).includes(normalized);
+                    const typeLabelMatch = !hasQuery || meta.label.toLowerCase().includes(normalized);
+                    const queryMatch = addrMatch || nameMatch || typeCodeMatch || typeLabelMatch;
+                    const typeMatch = !hasTypeFilter || node.type === targetType;
+
+                    const children = Array.isArray(node.addresses) ? node.addresses : [];
+                    const filteredChildren = filterNodes(children, normalized, typeFilter);
+
+                    if ((queryMatch && typeMatch) || filteredChildren.length > 0)
+                    {
+                        result.push({
+                            type: node.type,
+                            addr: node.addr,
+                            time: node.time,
+                            addresses: (queryMatch && typeMatch) && filteredChildren.length === 0
+                                ? children
+                                : filteredChildren
+                        });
+                    }
+                }
+
+                return result;
+            }
+
+            // ---------------------------------------------------------
+            // Expand / Collapse Helpers
+            // ---------------------------------------------------------
+            function collectAllNodeKeys(nodes, prefix)
+            {
+                const keys = [];
+                if (!Array.isArray(nodes))
+                {
+                    return keys;
+                }
+                for (let i = 0; i < nodes.length; i++)
+                {
+                    const node = nodes[i];
+                    const key = `${prefix}/${node.type}:${node.addr}`;
+                    if (Array.isArray(node.addresses) && node.addresses.length > 0)
+                    {
+                        keys.push(key);
+                        const childKeys = collectAllNodeKeys(node.addresses, key);
+                        for (let j = 0; j < childKeys.length; j++)
+                        {
+                            keys.push(childKeys[j]);
+                        }
+                    }
+                }
+                return keys;
+            }
+
+            function expandAll()
+            {
+                const keys = collectAllNodeKeys(state.rawData, "root");
+                for (let i = 0; i < keys.length; i++)
+                {
+                    state.expandedNodes.add(keys[i]);
+                }
+                renderTable();
+            }
+
+            function collapseAll()
+            {
+                state.expandedNodes.clear();
+                renderTable();
+            }
+
+            // ---------------------------------------------------------
+            // Table Rendering
+            // ---------------------------------------------------------
+            function renderTable()
+            {
+                const filtered = filterNodes(state.rawData, state.searchQuery, state.activeTypeFilter);
+                const isFiltering = state.searchQuery.trim().length > 0 || state.activeTypeFilter !== "all";
+
+                tableBody.innerHTML = "";
+
+                if (!Array.isArray(filtered) || filtered.length === 0)
+                {
+                    const emptyRow = document.createElement("tr");
+                    const emptyCell = document.createElement("td");
+                    emptyCell.colSpan = 4;
+                    emptyCell.innerHTML = `
+                        <div class="empty-state">
+                            <h3>${isFiltering ? "No matching addresses" : "No data loaded"}</h3>
+                            <p>${isFiltering ? "Try adjusting your search filter." : "Fetch from the endpoint above or click Load Demo Data."}</p>
+                        </div>
+                    `;
+                    emptyRow.appendChild(emptyCell);
+                    tableBody.appendChild(emptyRow);
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+
+                function appendRows(nodes, depth, parentKey)
+                {
+                    for (let i = 0; i < nodes.length; i++)
+                    {
+                        const node = nodes[i];
+                        const key = `${parentKey}/${node.type}:${node.addr}`;
+                        const children = Array.isArray(node.addresses) ? node.addresses : [];
+                        const hasChildren = children.length > 0;
+                        const isExpanded = isFiltering ? hasChildren : state.expandedNodes.has(key);
+                        const meta = getTypeMeta(node.type);
+                        const timeInfo = formatTimestamp(node.time);
+                        const knownName = getKnownDeviceName(node);
+
+                        const tr = document.createElement("tr");
+                        if (knownName !== null)
+                        {
+                            tr.className = "known-device-row";
+                        }
+
+                        // 1. Address Column (with indentation & toggle caret)
+                        const tdAddr = document.createElement("td");
+                        const addrCell = document.createElement("div");
+                        addrCell.className = "addr-cell";
+
+                        if (depth > 0)
+                        {
+                            const indent = document.createElement("div");
+                            indent.className = "tree-indent";
+                            for (let d = 0; d < depth; d++)
+                            {
+                                const line = document.createElement("span");
+                                line.className = "tree-line";
+                                indent.appendChild(line);
+                            }
+                            addrCell.appendChild(indent);
+                        }
+
+                        if (hasChildren)
+                        {
+                            const toggleBtn = document.createElement("button");
+                            toggleBtn.type = "button";
+                            toggleBtn.className = "toggle-btn";
+                            toggleBtn.setAttribute("aria-expanded", String(isExpanded));
+                            toggleBtn.setAttribute("aria-label", isExpanded ? "Collapse children" : "Expand children");
+                            toggleBtn.innerHTML = `
+                                <svg class="caret-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                            `;
+                            toggleBtn.addEventListener("click", function ()
+                            {
+                                if (state.expandedNodes.has(key))
+                                {
+                                    state.expandedNodes.delete(key);
+                                }
+                                else
+                                {
+                                    state.expandedNodes.add(key);
+                                }
+                                renderTable();
+                            });
+                            addrCell.appendChild(toggleBtn);
+                        }
+                        else
+                        {
+                            const spacer = document.createElement("span");
+                            spacer.className = "toggle-spacer";
+                            addrCell.appendChild(spacer);
+                        }
+
+                        const addrText = document.createElement("span");
+                        addrText.className = "addr-text";
+                        addrText.textContent = String(node.addr ?? "");
+                        addrText.title = "Click to copy address";
+                        addrText.addEventListener("click", function ()
+                        {
+                            copyToClipboard(String(node.addr ?? ""), addrText);
+                        });
+                        addrCell.appendChild(addrText);
+
+                        if (knownName !== null)
+                        {
+                            const nameTag = document.createElement("span");
+                            nameTag.className = "device-name-tag";
+                            nameTag.textContent = knownName;
+                            nameTag.title = "Known device";
+                            addrCell.appendChild(nameTag);
+                        }
+
+                        tdAddr.appendChild(addrCell);
+                        tr.appendChild(tdAddr);
+
+                        // 2. Type Badge Column
+                        const tdType = document.createElement("td");
+                        const badge = document.createElement("span");
+                        badge.className = `badge ${meta.className}`;
+                        badge.textContent = `${meta.label} (${node.type})`;
+                        tdType.appendChild(badge);
+                        tr.appendChild(tdType);
+
+                        // 3. Last Update Column
+                        const tdTime = document.createElement("td");
+                        const timePrimary = document.createElement("div");
+                        timePrimary.className = "time-primary";
+                        timePrimary.textContent = timeInfo.formatted;
+                        timePrimary.title = `UNIX timestamp: ${node.time}`;
+                        tdTime.appendChild(timePrimary);
+
+                        if (timeInfo.relative)
+                        {
+                            const timeSub = document.createElement("div");
+                            timeSub.className = "time-sub";
+                            timeSub.textContent = timeInfo.relative;
+                            tdTime.appendChild(timeSub);
+                        }
+                        tr.appendChild(tdTime);
+
+                        // 4. Children Count Column
+                        const tdCount = document.createElement("td");
+                        tdCount.style.textAlign = "right";
+                        const countPill = document.createElement("span");
+                        countPill.className = hasChildren ? "count-pill" : "count-pill count-zero";
+                        countPill.textContent = String(children.length);
+                        tdCount.appendChild(countPill);
+                        tr.appendChild(tdCount);
+
+                        fragment.appendChild(tr);
+
+                        if (hasChildren && isExpanded)
+                        {
+                            appendRows(children, depth + 1, key);
+                        }
+                    }
+                }
+
+                appendRows(filtered, 0, "root");
+                tableBody.appendChild(fragment);
+            }
+
+            // ---------------------------------------------------------
+            // Data Loading
+            // ---------------------------------------------------------
+            function loadDemoData()
+            {
+                const payload = createDemoData();
+                state.curtime = payload.curtime;
+                state.rawData = payload.addresses;
+                state.knownDevices = buildKnownDevicesMap(payload.knownDevices);
+                state.isDemo = true;
+                state.expandedNodes.clear();
+                updateServerTimeDisplay(state.curtime);
+
+                // Auto-expand first level for immediate visibility
+                for (let i = 0; i < state.rawData.length; i++)
+                {
+                    const node = state.rawData[i];
+                    if (Array.isArray(node.addresses) && node.addresses.length > 0)
+                    {
+                        state.expandedNodes.add(`root/${node.type}:${node.addr}`);
+                    }
+                }
+
+                calculateStats(state.rawData);
+                renderTable();
+                showBanner(
+                    "info",
+                    "<strong>Demo mode active.</strong> Displaying sample <code>{ curtime, addresses }</code> payload."
+                );
+            }
+
+            async function fetchData()
+            {
+                const url = apiUrlInput.value.trim();
+                const knownUrl = knownUrlInput.value.trim();
+                if (!url)
+                {
+                    showBanner("error", "Please enter a valid API endpoint URL.");
+                    return;
+                }
+
+                fetchBtn.disabled = true;
+                hideBanner();
+
+                try
+                {
+                    const response = await fetch(url, {
+                        method: "GET",
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    if (!response.ok)
+                    {
+                        throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                    }
+
+                    const payload = await response.json();
+                    if (!payload || typeof payload !== "object" || !Array.isArray(payload.addresses))
+                    {
+                        throw new Error("Expected a JSON object with `curtime` and an `addresses` array.");
+                    }
+
+                    let knownStatusNote = "";
+                    state.knownDevices = new Map();
+                    if (knownUrl)
+                    {
+                        try
+                        {
+                            const knownResponse = await fetch(knownUrl, {
+                                method: "GET",
+                                headers: { "Accept": "application/json" }
+                            });
+                            if (!knownResponse.ok)
+                            {
+                                throw new Error(`HTTP ${knownResponse.status}`);
+                            }
+                            const knownList = await knownResponse.json();
+                            if (!Array.isArray(knownList))
+                            {
+                                throw new Error("Expected a JSON array.");
+                            }
+                            state.knownDevices = buildKnownDevicesMap(knownList);
+                            knownStatusNote = ` Matched <strong>${state.knownDevices.size}</strong> known devices.`;
+                        }
+                        catch (knownErr)
+                        {
+                            knownStatusNote = ` <em>(Could not load known devices: ${escapeHtml(knownErr.message)})</em>`;
+                        }
+                    }
+
+                    state.curtime = typeof payload.curtime === "number" ? payload.curtime : null;
+                    state.rawData = payload.addresses;
+                    state.isDemo = false;
+                    state.expandedNodes.clear();
+                    updateServerTimeDisplay(state.curtime);
+                    calculateStats(state.rawData);
+                    renderTable();
+                    showBanner(
+                        "info",
+                        `Successfully loaded <strong>${payload.addresses.length}</strong> top-level MAC entries from <code>${escapeHtml(url)}</code>.${knownStatusNote}`
+                    );
+                }
+                catch (err)
+                {
+                    state.curtime = null;
+                    state.rawData = [];
+                    state.knownDevices = new Map();
+                    state.expandedNodes.clear();
+                    updateServerTimeDisplay(null);
+                    calculateStats([]);
+                    renderTable();
+
+                    const fallbackBtn = document.createElement("button");
+                    fallbackBtn.type = "button";
+                    fallbackBtn.textContent = "Load Demo Data";
+                    fallbackBtn.addEventListener("click", loadDemoData);
+
+                    showBanner(
+                        "error",
+                        `<strong>Fetch failed:</strong> ${escapeHtml(err.message || "Network error or CORS restriction.")} Make sure the endpoint is running and allows CORS.`,
+                        fallbackBtn
+                    );
+                }
+                finally
+                {
+                    fetchBtn.disabled = false;
+                }
+            }
+
+            function escapeHtml(str)
+            {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+
+            // ---------------------------------------------------------
+            // Theme Toggle
+            // ---------------------------------------------------------
+            function initTheme()
+            {
+                const saved = localStorage.getItem("netdump-theme");
+                if (saved === "light" || saved === "dark")
+                {
+                    document.documentElement.setAttribute("data-theme", saved);
+                    themeLabel.textContent = saved === "dark" ? "Light Mode" : "Dark Mode";
+                }
+                else
+                {
+                    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                    themeLabel.textContent = prefersDark ? "Light Mode" : "Dark Mode";
+                }
+            }
+
+            function toggleTheme()
+            {
+                const current = document.documentElement.getAttribute("data-theme");
+                let next;
+                if (current === "dark")
+                {
+                    next = "light";
+                }
+                else if (current === "light")
+                {
+                    next = "dark";
+                }
+                else
+                {
+                    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                    next = prefersDark ? "light" : "dark";
+                }
+
+                document.documentElement.setAttribute("data-theme", next);
+                localStorage.setItem("netdump-theme", next);
+                themeLabel.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+            }
+
+            // ---------------------------------------------------------
+            // Event Listeners & Startup
+            // ---------------------------------------------------------
+            fetchBtn.addEventListener("click", fetchData);
+            demoBtn.addEventListener("click", loadDemoData);
+            expandAllBtn.addEventListener("click", expandAll);
+            collapseAllBtn.addEventListener("click", collapseAll);
+            themeToggleBtn.addEventListener("click", toggleTheme);
+
+            apiUrlInput.addEventListener("keydown", function (event)
+            {
+                if (event.key === "Enter")
+                {
+                    fetchData();
+                }
+            });
+
+            knownUrlInput.addEventListener("keydown", function (event)
+            {
+                if (event.key === "Enter")
+                {
+                    fetchData();
+                }
+            });
+
+            searchInput.addEventListener("input", function ()
+            {
+                state.searchQuery = searchInput.value;
+                renderTable();
+            });
+
+            typeFilterChips.addEventListener("click", function (event)
+            {
+                const btn = event.target.closest(".chip-btn");
+                if (!btn)
+                {
+                    return;
+                }
+                const chips = typeFilterChips.querySelectorAll(".chip-btn");
+                for (let i = 0; i < chips.length; i++)
+                {
+                    chips[i].classList.remove("active");
+                }
+                btn.classList.add("active");
+                state.activeTypeFilter = btn.getAttribute("data-type") || "all";
+                renderTable();
+            });
+
+            initTheme();
+            fetchData();
+        })();
+    </script>
 </body>
 </html>
-
