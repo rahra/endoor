@@ -55,7 +55,6 @@
  */
 int init_pa_list(proto_addr_t *pa, int n)
 {
-   memset(pa, 0, sizeof(*pa));
    if ((pa->list = calloc(n, sizeof(*pa))) == NULL)
    {
       log_msg(LOG_ERR, "calloc() failed: %s", strerror(errno));
@@ -169,9 +168,8 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
    {
       if (init_pa_list(pa, 1024) == -1)
          return -1;
-      i = 0;
    }
-   else
+
    if ((i = get_addr_index(pa, family, addr)) >= pa->size)
    {
       if ((i = get_empty_index(pa)) >= pa->size)
