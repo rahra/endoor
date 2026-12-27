@@ -20,7 +20,7 @@
  * between the 3 interfaces.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/26
+ *  \date 2026/12/27
  */
 
 #ifdef HAVE_CONFIG_H
@@ -34,6 +34,8 @@
 #include <netinet/ip6.h>
 #endif
 #include <netinet/udp.h>
+#include <linux/if_packet.h>
+#include <sys/socket.h>
 
 #include "bridge.h"
 #include "endoor.h"
@@ -382,7 +384,48 @@ void *bridge_receiver(void *p)
    for (;;)
    {
       memset(buf, 0, ii->off);
-      if ((len = read(ii->fd, buf + ii->off, sizeof(buf) - ii->off)) == -1)
+      if (ii->recvmsg)
+      {
+         struct msghdr msg;
+         char cmsgbuf[CMSG_SPACE(sizeof(struct tpacket_auxdata))];
+         struct iovec iov = {buf + ii->off, sizeof(buf) - ii->off};
+
+         memset(&msg, 0, sizeof(msg));
+         msg.msg_iov = &iov;
+         msg.msg_iovlen = 1;
+         msg.msg_control = &cmsgbuf;
+         msg.msg_controllen = sizeof(cmsgbuf);
+
+         if ((len = recvmsg(ii->fd, &msg, 0)) == -1)
+         {
+            log_msg(LOG_ERR, "recvmsg() on %s failed: %s. retrying soon...", ii->ifname, strerror(errno));
+            sleep(10);
+            continue;
+         }
+
+         // check for vlan tag
+         for (struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg); cmsg != NULL; cmsg = CMSG_NXTHDR(&msg, cmsg))
+         {
+            if (cmsg->cmsg_level == SOL_PACKET && cmsg->cmsg_type == PACKET_AUXDATA)
+            {
+               struct tpacket_auxdata *aux = (struct tpacket_auxdata *)CMSG_DATA(cmsg);
+               if (aux->tp_status & TP_STATUS_VLAN_VALID)
+               {
+                  // safety check for buffer size
+                  if (len > (int) sizeof(buf) - ii->off - 4)
+                     len = (int) sizeof(buf) - ii->off - 4;
+
+                  // reinsert vlan tagging
+                  memmove(buf + ii->off + 12 + 4, buf + ii->off + 12, len - 12);
+                  *((short*) (buf + ii->off + 12)) = htons(aux->tp_vlan_tpid);
+                  *((short*) (buf + ii->off + 14)) = htons(aux->tp_vlan_tci);
+                  len += 4;
+               }
+               break;
+            }
+         }
+      }
+      else if ((len = read(ii->fd, buf + ii->off, sizeof(buf) - ii->off)) == -1)
       {
          log_msg(LOG_ERR, "read() on %s failed: %s. retrying soon...", ii->ifname, strerror(errno));
          sleep(10);

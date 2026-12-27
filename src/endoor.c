@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * the cli.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/10/21
+ *  \date 2026/12/27
  */
 
 #ifdef HAVE_CONFIG_H
@@ -134,6 +134,10 @@ int init_socket(if_info_t *ii)
    log_msg(LOG_INFO, "setting up %s", ii->ifname);
    if ((ii->fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))) == -1)
       log_msg(LOG_ERR, "socket(): %s", strerror(errno)), exit(1);
+
+   int auxdata = 1;
+   if (setsockopt(ii->fd, SOL_PACKET, PACKET_AUXDATA, &auxdata, sizeof(auxdata)) == -1)
+      log_msg(LOG_ERR, "setsockoptPACKET_AUXDATA(): %s", strerror(errno)), exit(1);
 
    memset(&ifr, 0, sizeof(ifr));
    strlcpy(ifr.ifr_name, ii->ifname, sizeof(ifr.ifr_name));
@@ -317,6 +321,7 @@ int main(int argc, char **argv)
 
    pthread_mutex_init(&ii[1].mutex, NULL);
    init_socket(&ii[1]);
+   ii[1].recvmsg = 1;
    ii[1].out = &ii[0];
    ii[1].gate = &ii[2];
    init_mac_table(&ii[1].mtbl, MACTABLESIZE, MACTABLESIZE);
@@ -330,6 +335,7 @@ int main(int argc, char **argv)
    pthread_mutex_init(&ii[0].mutex, NULL);
    if (strcmp(ii[0].ifname, "null"))
       init_socket(&ii[0]);
+   ii[0].recvmsg = 1;
    ii[0].out = &ii[1];
    init_mac_table(&ii[0].mtbl, MACTABLESIZE, MACTABLESIZE);
    ii[0].wfd = ii[1].wfd;

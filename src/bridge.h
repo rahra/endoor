@@ -1,4 +1,4 @@
-/* Copyright 2022 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -18,7 +18,7 @@
 /*! \file bridge.h
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2022/09/13
+ *  \date 2026/12/27
  */
 
 #ifndef BRIDGE_H
@@ -69,6 +69,8 @@ typedef struct if_info
    //! assumed router address
    char hwrouter[ETHER_ADDR_LEN];
    int router_valid;
+   //! use recvmsg() instead of read()
+   int recvmsg;
 } if_info_t;
 
 
