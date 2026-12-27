@@ -70,7 +70,7 @@
 
 #define SNAPLEN 4096
 
-int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, int dstplen);
+int if_arping(if_info_t *ii);
 
 
 int data_to_hex(char *dst, const char *buf, int buflen)
@@ -322,7 +322,7 @@ void cli(FILE *f0, FILE *f, if_info_t *ii, int n)
       }
       else if (!strcmp(argv[0], "arping"))
       {
-         send_arp(&ii[1], 0, 0, 0xc0a8b200, 24);
+         if_arping(&ii[1]);
       }
       else
       {

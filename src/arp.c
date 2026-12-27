@@ -28,15 +28,20 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <ifaddrs.h>
+#include <sys/types.h>
 #ifdef HAVE_NETINET_ETHER_H
 #include <netinet/ether.h>
 #endif
 
 #include "endoor.h"
 #include "bridge.h"
+#include "log.h"
 
 
-int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, int dstplen)
+/*! Send arp requests to all hosts on interface defined by ii with IP addresses defined by dst/dmsk.
+ */
+int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, uint32_t dmsk)
 {
    int len = sizeof(struct ether_header) + sizeof(struct ether_arp);
    char buf[len + 4];
@@ -67,12 +72,12 @@ int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, int dstplen)
    ah->arp_op = htons(ARPOP_REQUEST);
 
    memcpy(ah->arp_sha, ii->hwaddr, 6);
-   memcpy(ah->arp_spa, &src, 4);
+   *((uint32_t*) &ah->arp_spa) = htonl(src);
    memset(ah->arp_tha, 0, 6);
 
    // calculate network (lowest) address
-   dst &= ~((1L << (32 - dstplen)) - 1);
-   int n = 1 << (32 - dstplen);
+   dst &= dmsk;
+   int n = ~dmsk + 1;
 
    for (int i = 0; i < n; i++, dst++)
    {
@@ -83,3 +88,33 @@ int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, int dstplen)
    return 0;
 }
 
+
+int if_arping(if_info_t *ii)
+{
+   struct ifaddrs *ifaddr;
+
+   if (getifaddrs(&ifaddr) == -1)
+   {
+      log_msg(LOG_ERR, "getifaddrs() failed:");
+      return -1;
+   }
+
+   for (struct ifaddrs *ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+   {
+      if (ifa->ifa_addr == NULL)
+         continue;
+
+      // ignore all addresses exept IP
+      if (ifa->ifa_addr->sa_family != AF_INET)
+         continue;
+
+      // ignore addresses from other network interfaces
+      if (strcmp(ifa->ifa_name, ii->ifname))
+         continue;
+
+      send_arp(ii, 0, ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_netmask)->sin_addr.s_addr));
+  }
+
+  freeifaddrs(ifaddr);
+  return 0;
+}
