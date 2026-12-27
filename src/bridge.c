@@ -197,6 +197,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    //char addrstr[32];
    int flags = 0;
    short vlan = 0;
+   int ether_type;
 
    if (len < (int) sizeof(*eh))
    {
@@ -206,6 +207,8 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    len -= sizeof(*eh);
 
    addr = eh->ether_src;
+   ether_type = ntohs(eh->ether_type);
+
    if (!HWADDR_CMP(ii->hwaddr, addr))
    {
       //log_msg(LOG_DEBUG, "ignoring own frame on %s", ii->ifname);
@@ -213,14 +216,22 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    }
    //ether_ntoa_rz(addr, addrstr);
 
-   if (ntohs(eh->ether_type) == ETHERTYPE_VLAN)
+   if (ether_type == ETHERTYPE_VLAN)
    {
+      if (len < 4)
+      {
+         log_msg(LOG_WARNING, "frame too short on %s", ii->ifname);
+         return FI_ACCEPT;
+      }
+      len -= 4;
+
       short *vh = (short*) (eh + 1);
-      vlan = ntohs(*vh) & 0x0fff;
+      vlan = ntohs(*vh++) & 0x0fff;
+      ether_type = ntohs(*vh);
       eh_data += 4;
    }
 
-   switch (ntohs(eh->ether_type))
+   switch (ether_type)
    {
       case ETHERTYPE_ARP:
          if (len < (int) sizeof(*ah))

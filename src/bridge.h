@@ -80,6 +80,7 @@ int filter_accept(if_info_t *, char *, int );
 int filter_in_inside(if_info_t *, char *, int );
 int filter_out_tunnel(if_info_t *, char *, int );
 int filter_in_outside(if_info_t *, char *, int );
+int write_out(if_info_t *, const char *, int );
 
 
 #endif
