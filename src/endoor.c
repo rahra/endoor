@@ -324,7 +324,6 @@ int main(int argc, char **argv)
    ii[1].recvmsg = 1;
    ii[1].out = &ii[0];
    ii[1].gate = &ii[2];
-   init_mac_table(&ii[1].mtbl, MACTABLESIZE, MACTABLESIZE);
    ii[1].wfd = create_file(pcapname, SNAPLEN);
    ii[1].filter = filter_in_outside;
    ii[1].st = &st;
@@ -337,7 +336,6 @@ int main(int argc, char **argv)
       init_socket(&ii[0]);
    ii[0].recvmsg = 1;
    ii[0].out = &ii[1];
-   init_mac_table(&ii[0].mtbl, MACTABLESIZE, MACTABLESIZE);
    ii[0].wfd = ii[1].wfd;
    ii[0].filter = filter_accept /* filter_in_inside */;
    ii[0].if_maintainer = (void *(*)(void*)) inside_if_maintainer;
@@ -345,7 +343,6 @@ int main(int argc, char **argv)
    pthread_mutex_init(&ii[2].mutex, NULL);
    ii[2].fd = tun_alloc(ii[2].ifname, sizeof(ii[2].ifname));
    ii[2].out = &ii[1];
-   init_mac_table(&ii[2].mtbl, MACTABLESIZE, MACTABLESIZE);
    ii[2].wfd = -1;
    ii[2].off = 10;
    ii[2].filter = filter_out_tunnel;

@@ -164,6 +164,14 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
 {
    int i;
 
+   // check if list is available at all
+   if (!pa->size)
+   {
+      if (init_pa_list(pa, 1024) == -1)
+         return -1;
+      i = 0;
+   }
+   else
    if ((i = get_addr_index(pa, family, addr)) >= pa->size)
    {
       if ((i = get_empty_index(pa)) >= pa->size)
@@ -200,7 +208,7 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
 int update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *addr, int flags)
 {
    int i;
-
+   proto_addr_t *_pa = pa;
    short vlan = flags & 0xfff;
    flags &= ~0xfff;
 
@@ -208,11 +216,16 @@ int update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *a
    if ((i = update_entry(pa, AF_PACKET, hwaddr, flags)) == -1)
       goto ut_exit;
 
-   if (vlan && (i = update_entry(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
-      goto ut_exit;
+   if (vlan)
+   {
+      int j = i;
+      if ((i = update_entry(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
+         goto ut_exit;
+      _pa = &pa->list[j];
+   }
 
    if (family != AF_PACKET)
-      if ((i = update_entry(&pa->list[i], family, addr, flags)) == -1)
+      if ((i = update_entry(&_pa->list[i], family, addr, flags)) == -1)
          goto ut_exit;
 
    ut_exit:
