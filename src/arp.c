@@ -29,6 +29,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <ifaddrs.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <sys/types.h>
 #ifdef HAVE_NETINET_ETHER_H
 #include <netinet/ether.h>
@@ -39,16 +41,33 @@
 #include "log.h"
 
 
+void set_rnd_mac(char *hwaddr)
+{
+   int fd;
+
+   if ((fd = open("/dev/random", O_RDONLY)) == -1)
+   {
+      log_msg(LOG_ERR, "open failed");
+      return;
+   }
+   read(fd, hwaddr, 6);
+   close(fd);
+
+   hwaddr[0] &= 0xfe;
+   hwaddr[0] |= 2;
+}
+
+
 /*! Send arp requests to all hosts on interface defined by ii with IP addresses defined by dst/dmsk.
  */
-int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, uint32_t dmsk)
+int send_arp(if_info_t *ii, short vlan, const char *hwaddr, uint32_t src, uint32_t dst, uint32_t dmsk)
 {
    int len = sizeof(struct ether_header) + sizeof(struct ether_arp);
    char buf[len + 4];
    struct ether_header *eh = (struct ether_header*) buf;
    struct ether_arp *ah;
 
-   memcpy(eh->ether_src, ii->hwaddr, 6);
+   memcpy(eh->ether_src, hwaddr, 6);
    memset(eh->ether_dst, -1, 6);
    if (vlan)
    {
@@ -71,7 +90,7 @@ int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, uint32_t dms
    ah->arp_pln = 4;
    ah->arp_op = htons(ARPOP_REQUEST);
 
-   memcpy(ah->arp_sha, ii->hwaddr, 6);
+   memcpy(ah->arp_sha, hwaddr, 6);
    *((uint32_t*) &ah->arp_spa) = htonl(src);
    memset(ah->arp_tha, 0, 6);
 
@@ -92,12 +111,15 @@ int send_arp(if_info_t *ii, short vlan, uint32_t src, uint32_t dst, uint32_t dms
 int if_arping(if_info_t *ii)
 {
    struct ifaddrs *ifaddr;
+   char hwaddr[6];
 
    if (getifaddrs(&ifaddr) == -1)
    {
       log_msg(LOG_ERR, "getifaddrs() failed:");
       return -1;
    }
+
+   set_rnd_mac(hwaddr);
 
    for (struct ifaddrs *ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
    {
@@ -112,7 +134,8 @@ int if_arping(if_info_t *ii)
       if (strcmp(ifa->ifa_name, ii->ifname))
          continue;
 
-      send_arp(ii, 0, ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_netmask)->sin_addr.s_addr));
+      //send_arp(ii, 0, ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_netmask)->sin_addr.s_addr));
+      send_arp(ii, 0, hwaddr, 0, ntohl(((struct sockaddr_in*) ifa->ifa_addr)->sin_addr.s_addr), ntohl(((struct sockaddr_in*) ifa->ifa_netmask)->sin_addr.s_addr));
   }
 
   freeifaddrs(ifaddr);

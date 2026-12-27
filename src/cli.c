@@ -189,6 +189,7 @@ static void cli_help(FILE *f)
 {
    fprintf(f,
          "addr ......... List address tables.\n"
+         "arping ....... Send ARP probes to IPs on outside interface.\n"
          "debug ........ Set debug level to DEBUG (7).\n"
          "dump ......... Dump address database to 'dump.json'.\n"
          "exit ......... Exit program.\n"
