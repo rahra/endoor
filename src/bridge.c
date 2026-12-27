@@ -279,7 +279,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          {
             family = AF_INET6;
             addr = &i6h->ip6_src;
-            break;
+            // no break to further check NDP details (eg router)
          }
          // check for ICMPv6 (NDP)
          if (i6h->ip6_nxt == IPPROTO_ICMPV6)
