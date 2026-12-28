@@ -72,6 +72,7 @@
 #define SNAPLEN 4096
 #define MACTABLESIZE 1024
 #define STATETABLESIZE 16384
+#define DEFAULT_PORT 8880
 
 int set_hwrouter(if_info_t *, const char *);
 
@@ -250,6 +251,7 @@ void usage(const char *cmd)
          "  -d ................ Output debug info.\n"
          "  -i <inif> ......... Name of inside interface.\n"
          "  -o <outif> ........ Name of outside interface.\n"
+         "  -p <port> ......... Port for HTTP listener, 0 to disable.\n"
          "  -r <hwaddr> ....... Set hardware address of router to <hwaddr>.\n"
          "  -s <num_states> ... Maximum of state table entries (default = %d).\n"
          "  -w <pcap> ......... Write packets to file.\n"
@@ -296,13 +298,14 @@ int main(int argc, char **argv)
    unsigned num_states = STATETABLESIZE;
    char name[16];
    http_param_t hp;
+   int http_port = DEFAULT_PORT;
 
    memset(&hp, 0, sizeof(hp));
    memset(ii, 0, sizeof(ii));
    strlcpy(ii[1].ifname, "eth0", sizeof(ii[1].ifname));
    strlcpy(ii[0].ifname, "eth1", sizeof(ii[0].ifname));
 
-   while ((c = getopt(argc, argv, "a:dhi:o:r:s:vw:x:")) != -1)
+   while ((c = getopt(argc, argv, "a:dhi:o:p:r:s:vw:x:")) != -1)
    {
       switch (c)
       {
@@ -333,6 +336,12 @@ int main(int argc, char **argv)
 
          case 'o':
             strlcpy(ii[1].ifname, optarg, sizeof(ii[1].ifname));
+            break;
+
+         case 'p':
+            http_port = atoi(optarg);
+            if (http_port < 0 || http_port >= 65536)
+               http_port = DEFAULT_PORT;
             break;
 
          case 'v':
@@ -397,13 +406,16 @@ int main(int argc, char **argv)
          log_msg(LOG_ERR, "run_thread() failed"), exit(1);
    }
 
-   hp.fd = init_tcp_listen(8880);
-   hp.ii = &ii[1];
-   for (int i = 0; i < 3; i++)
+   if (http_port)
    {
-      snprintf(name, sizeof(name), "http%d", i);
-      if (run_thread(name, handle_http, &hp))
-         log_msg(LOG_ERR, "run_thread() failed"), exit(1);
+      hp.fd = init_tcp_listen(http_port);
+      hp.ii = &ii[1];
+      for (int i = 0; i < 3; i++)
+      {
+         snprintf(name, sizeof(name), "http%d", i);
+         if (run_thread(name, handle_http, &hp))
+            log_msg(LOG_ERR, "run_thread() failed"), exit(1);
+      }
    }
 
    // wait for all threads to be ready
