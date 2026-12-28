@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -19,7 +19,7 @@
  * Header file for the HTTP handler.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/19
+ *  \date 2026/12/28
  */
 
 #ifndef HTTP_H
@@ -32,6 +32,9 @@
 //! HTTP methods
 #define METHOD_GET 1
 #define METHOD_HEAD 2
+
+//! authentication bearer
+extern char *bearer_;
 
 // prototypes
 void *handle_http(void*);

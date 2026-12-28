@@ -19,7 +19,7 @@
  * This file contains the HTTP protocol handling.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/27
+ *  \date 2026/12/28
  */
 
 #include <stdio.h>
@@ -41,6 +41,29 @@
 #include "estring.h"
 
 
+//! Authorization bearer for HTTP requests
+char *bearer_ = NULL;
+
+
+int check_bearer(char *bearer)
+{
+   char *s, *r;
+
+   if (bearer_ == NULL)
+      return 200;
+
+   s = strtok_r(bearer, " ", &r);
+   if (s == NULL || strcasecmp(s, "bearer"))
+      return 401;
+
+   s = strtok_r(NULL, " ", &r);
+   if (s == NULL || strcasecmp(s, bearer_))
+      return 401;
+
+   return 200;
+}
+
+
 const char *status(int n)
 {
    switch (n)
@@ -50,6 +73,9 @@ const char *status(int n)
 
       case 400:
          return "HTTP/1.0 400 Bad Request";
+
+      case 401:
+         return "HTTP/1.0 401 Unauthorized";
 
       case 404:
          return "HTTP/1.0 404 Not Found";
@@ -76,7 +102,7 @@ int handle_request(int fd, if_info_t *ii)
    time_t ts = time(NULL);
 
    log_msg(LOG_DEBUG, "handling HTTP request on %d", fd);
-   if ((len = read(fd, buf, sizeof(buf))) == -1)
+   if ((len = read(fd, buf, sizeof(buf) - 1)) == -1)
    {
       log_msg(LOG_ERR, "read failed: %s", strerror(errno));
       return -1;
@@ -108,12 +134,27 @@ int handle_request(int fd, if_info_t *ii)
       method = METHOD_HEAD;
    else
       goto hr_exit;
+   char *uri = argv[1];
 
-   code = 404;
-   if (strlen(argv[1]) <= strlen(url) || strncmp(argv[1], url, strlen(url)))
+   // parse HTTP headers
+   code = 401;
+   for (s = strtok_r(NULL, "\r\n", &r); s != NULL; s = strtok_r(NULL, "\r\n", &r))
+   {
+      argc = parse_cmd0(s, argv, 16, ":");
+      if (argc < 2)
+         continue;
+      if (!strcasecmp("authorization", argv[0]))
+         code = check_bearer(argv[1]);
+   }
+
+   if (bearer_ != NULL && code != 200)
       goto hr_exit;
 
-   if ((argc = parse_cmd0(argv[1] + strlen(url), argv, 16, "?&")) < 1)
+   code = 404;
+   if (strlen(uri) <= strlen(url) || strncmp(uri, url, strlen(url)))
+      goto hr_exit;
+
+   if ((argc = parse_cmd0(uri + strlen(url), argv, 16, "?&")) < 1)
       goto hr_exit;
 
    if (!strcmp(argv[0], "dump"))
@@ -143,7 +184,8 @@ hr_exit:
    }
    else
    {
-      len = snprintf(buf, sizeof(buf), "%s\r\nContent-Type: application/json\r\n\r\n{\"message\": \"%s\"}", status(code), status(code));
+      const char *authhdr = code == 401 ? "WWW-Authenticate: Bearer\r\n" : "";
+      len = snprintf(buf, sizeof(buf), "%s\r\n%sContent-Type: application/json\r\n\r\n{\"message\": \"%s\"}", status(code), authhdr, status(code));
       J.len = 0;
    }
 

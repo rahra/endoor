@@ -20,7 +20,7 @@
  * the cli.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/27
+ *  \date 2026/12/28
  */
 
 #ifdef HAVE_CONFIG_H
@@ -252,9 +252,37 @@ void usage(const char *cmd)
          "  -o <outif> ........ Name of outside interface.\n"
          "  -r <hwaddr> ....... Set hardware address of router to <hwaddr>.\n"
          "  -s <num_states> ... Maximum of state table entries (default = %d).\n"
-         "  -w <pcap> ......... Write packets to file.\n",
+         "  -w <pcap> ......... Write packets to file.\n"
+         "  -x <authfile> ..... Read HTTP authorization bearer from <authfile>.\n",
          cmd, STATETABLESIZE
          );
+}
+
+
+/*! Read authorization bearer from file.
+ */
+void get_bearer(const char *path)
+{
+   char buf[1024];
+   int len, fd;
+
+   if ((fd = open(path, O_RDONLY)) == -1)
+   {
+      log_msg(LOG_ERR, "could not open bearer file: %s", strerror(errno));
+      return;
+   }
+
+   if ((len = read(fd, buf, sizeof(buf) - 1)) == -1)
+   {
+      log_msg(LOG_ERR, "could read bearer file: %s", strerror(errno));
+      goto gb_exit;
+   }
+
+   buf[len] = '\0';
+   bearer_ = strtok(buf, " \t\r\n");
+
+gb_exit:
+   close(fd);
 }
 
 
@@ -274,7 +302,7 @@ int main(int argc, char **argv)
    strlcpy(ii[1].ifname, "eth0", sizeof(ii[1].ifname));
    strlcpy(ii[0].ifname, "eth1", sizeof(ii[0].ifname));
 
-   while ((c = getopt(argc, argv, "a:dhi:o:r:s:vw:")) != -1)
+   while ((c = getopt(argc, argv, "a:dhi:o:r:s:vw:x:")) != -1)
    {
       switch (c)
       {
@@ -314,6 +342,11 @@ int main(int argc, char **argv)
          case 'w':
             pcapname = optarg;
             break;
+
+         case 'x':
+            get_bearer(optarg);
+            break;
+
       }
    }
 
