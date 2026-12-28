@@ -47,6 +47,7 @@
 #include "estring.h"
 
 #define SNAPLEN 4096
+int proc_dns_response(const char *buf, int msglen);
 
 
 /*! This is an accept filter. It always returns FI_ACCEPT without any other
@@ -170,6 +171,11 @@ int handle_udp(const struct udphdr *uh, int len, char *UNUSED(dst), int UNUSED(s
    {
    }
 
+   if (uh->uh_sport == uh->uh_dport && uh->uh_dport == htons(5353))
+   {
+      proc_dns_response((char*) (uh + 1), len);
+   }
+
    return 0;
 }
 
@@ -249,18 +255,20 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          break;
 
       case ETHERTYPE_IP:
-         len -= sizeof(*ih);
-         if (len < 0)
+         if (len < (int) sizeof(*ih))
             break;
          ih = (struct iphdr*) eh_data;
 
-         // is Ethernet destination multicast?
-         if (eh->ether_dst[0] & 1 && ih->saddr != INADDR_ANY)
-         {
-            family = AF_INET;
-            addr = &ih->saddr;
+         // ignore source 0.0.0.0
+         if (ih->saddr ==INADDR_ANY)
             break;
-         }
+
+         // ignore unicasts
+         if ((eh->ether_dst[0] & 1) == 0)
+            break;
+
+         family = AF_INET;
+         addr = &ih->saddr;
 
          char *next = (char*) ih + ih->ihl * 4;
          len -= ih->ihl * 4;
