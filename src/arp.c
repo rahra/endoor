@@ -50,7 +50,12 @@ void set_rnd_mac(char *hwaddr)
       log_msg(LOG_ERR, "open failed");
       return;
    }
-   read(fd, hwaddr, 6);
+   if (read(fd, hwaddr, 6) == -1)
+   {
+      log_msg(LOG_ERR, "read from /dev/random failed");
+      //if read() fails clear address to not reveal stack contents
+      memset(hwaddr, 0, 6);
+   }
    close(fd);
 
    hwaddr[0] &= 0xfe;
