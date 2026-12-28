@@ -10,6 +10,10 @@ network. Endoor transparently reuses the MAC address and the IP address of the
 victim's node thereby being almost undetectable and bypassing L2 protection
 mechanisms such as MAC filtering or 802.1x authentication.
 
+Endoor can also be used just as a passive network monitor to collect addresses
+from the network. These could then be pulled by a remote service by using its
+tiny HTTP API (see below).
+
 The following diagram depicts its general use-case.
 
 ```
@@ -25,7 +29,7 @@ The following diagram depicts its general use-case.
                                ( attacker )
 ```
 
-# How to use Endoor
+# How to use Endoor for pentesting and infiltration
 
 As already said it is intended to be installed on a small device (the endoor
 device) on which endoor is run. The endoor device must have 2 Ethernet
@@ -37,7 +41,7 @@ Once setup properly (see **Preparation** below) just connect it in between a
 computer (or other device) and the uplink. Then ssh to it through your access
 network and attack ;)
 
-# Preparation
+## Preparation
 
 The 2 network interfaces are called "inside" and "outside" interface where
 inside is the interface to the node and outside is the interface to the network
@@ -49,7 +53,7 @@ to speed up network throughput but in this case it will cause packet drops
 because Endoor processes and forwards frames in software. At some time I'll
 probably implement it directly into Endoor. It is done with the `ethtool`:
 
-```
+```shell
 ethtool -K eth0 gro off
 ethtool -K eth0 lro off
 ethtool -K eth1 gro off
@@ -63,7 +67,7 @@ DHCP client has to be disabled (otherwise the Endoor device may reveal itself).
 If you use a Raspberry Pi, edit the file `/etc/dhcpcd.conf` and add the
 following 2 lines (assuming eth0 and eth1 are the inside and the outside
 interface):
-```
+```shell
 denyinterfaces eth0
 denyinterfaces eth1
 ```
@@ -71,7 +75,7 @@ denyinterfaces eth1
 I also suggest to disable any service except sshd. Disable IPV6
 auto-configuration and do not accept router advertisements. This is necessary to
 not reveal your device (see `files/osprep` of the source package).
-```
+```shell
 sysctl -w net.ipv4.conf.all.forwarding=0
 sysctl -w net.ipv6.conf.all.forwarding=0
 sysctl -w net.ipv6.conf.eth0.autoconf=0
@@ -79,7 +83,7 @@ sysctl -w net.ipv6.conf.eth1.accept_ra=0
 ```
 
 In a next step copy the endoor package to it, unpack, compile, and install it.
-```
+```shell
 tar xfz endoor-1.0.tar.gz
 cd endoor-1.0
 ./configure
@@ -87,10 +91,10 @@ make
 sudo make install
 ```
 
-# Starting Endoor
+## Starting Endoor
 
 You can now start endoor directly on the command line:
-```
+```shell
 endoor -i eth0 -o eth1
 ```
 
@@ -114,13 +118,13 @@ range of the victim's network. Let's assume all internal addresses are in the
 range of 192.168.0.0/16.
 
 So open a new shell and add a route to the tunnel device:
-```
+```shell
 sudo ip route add 192.168.0.0/16 dev tun0
 ```
 
 From this point you can access any address within this range from the endoor
 device, e.g.:
-```
+```shell
 ping 192.168.17.23
 ```
 
@@ -140,15 +144,65 @@ Currently this is TCP, UDP, and ICMP echo requests.
 
 But that's more than enough for now, you can e.g. `nmap` through it ;)
 
+# How to use Endoor as network monitor
+
+Endoor can be used as a passive network monitor and can be run on any Linux server
+in your network. The difference between the infiltration mode and the monitor
+mode is just that there is no inside interface defined which prevents it from
+forwarding any frames.
+
+To run it in monitoring mode start it as follows:
+
+```shell
+endoor -i null -o eth0 -a 7200
+```
+
+Option `-i null` disables the inside network interface within Endoor. Option `-a 7200`
+lets it prune network addresses from its internal list after two hours.
+
+You can now query the observed network addresses either directly on its command line with
+the command `addr` or by using the built-in API (see below).
+
 # API
 
-There is a tiny HTTP API which allows you to dump the address table from within
-a script.
-It is bound to port 8880. Dump with the following command:
+There is a tiny HTTP API which allows you to dump the address table as a JSON object
+from within a script.
+It is bound to port 8880 on localhost (`127.0.0.1`). Dump with the following command:
+
+```shell
+curl http://localhost:8880/api/v1/dump
+```
+
+If you want to expose this to the network to be able to query it from a remote server
+I recommend to activate authorization. To do so put an authorization bearer (any valid
+string allowed in HTTP headers) into a file and use option `-x filename` to startup
+Endoor.
+The HTTP client has then to send an authorization header containing this bearer.
+
+```shell
+curl -H "Authorization: Bearer my-secret-bearer" http://localhost:8880/api/v1/dump
+```
+
+It is further suggested to run it behind a reverse proxy and enable TLS on the proxy.
+For the Apache web server put the following into your VHost config and enable the 
+`proxy` and the `proxy_http` module (`sudo a2enmod proxy proxy_http`).
 
 ```
-curl http://localhost:8880/api/v1/?dump
+ProxyPass "/dump" "http://localhost:8880/api/v1/dump"
 ```
+
+# Command Line
+
+Endoor has a command line which is mainly used for debugging. It allows you to show
+general interface information with `info` and dump the address table in a human readable
+format with `addr`. See `help` for a list of commands.
+
+Endoor also lets you ARP ping on the outside interface with the command `arping`.
+Please be aware that an ARP
+ping is pretty "loud". So use it carefully if you are conducting a pentest.
+
+Endoor is basically absolutely passive and does not send any frames by itself (except
+you force it to do an ARP ping).
 
 # Detectability
 
