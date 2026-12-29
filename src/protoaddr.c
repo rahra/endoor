@@ -127,6 +127,20 @@ void *addr_copy(char *dst, const char *src, int family)
 }
 
 
+int addr_cmp(const char *dst, const char *src, int family)
+{
+   int len = addr_size(family);
+
+   if (len)
+      return memcmp(dst, src, addr_size(family));
+
+   if (family == AF_MDNS)
+      return strcmp(dst, src);
+
+   return -1;
+}
+
+
 /*! Get an empty index in a protocol address list.
  * @param pa Pointer to protocol address list.
  * @return The function returns a valid index which is 0 <= index < pa->size.
@@ -156,7 +170,7 @@ int get_addr_index(const proto_addr_t *pa, int family, const char *addr)
       if (!pa->list[i].family)
          continue;
       j++;
-      if (pa->list[i].family == family && !memcmp(pa->list[i].addr, addr, addr_size(family)))
+      if (pa->list[i].family == family && !addr_cmp(pa->list[i].addr, addr, family))
          return i;
    }
    return pa->size;
@@ -195,7 +209,7 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
       addr_copy(pa->list[i].addr, addr, family);
       pa->cnt++;
 
-      char as[64];
+      char as[PA_ADDR_LEN];
       addr_ntop(family, addr, as, sizeof(as));
       log_msg(LOG_DEBUG, "adding address entry %s", as);
    }
@@ -372,7 +386,7 @@ int search_client(proto_addr_t *pa, char *hwaddr, char *addr)
  */
 void pa_cleanup0(proto_addr_t *pa, int max_age)
 {
-   char addr[64];
+   char addr[PA_ADDR_LEN];
    time_t t = time(NULL);
    int i, j;
 

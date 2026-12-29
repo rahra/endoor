@@ -47,7 +47,6 @@
 #include "estring.h"
 
 #define SNAPLEN 4096
-int proc_dns_response(const char *buf, int msglen, const char *, int);
 
 
 /*! This is an accept filter. It always returns FI_ACCEPT without any other
@@ -161,7 +160,7 @@ int filter_out_tunnel(if_info_t *ii, char *buf, int len)
  * @param size Size of buffer.
  * @return On success 0 is returned, otherwise -1.
  */
-int handle_udp(const struct udphdr *uh, int len, char *saddr, int family)
+int handle_udp(const struct udphdr *uh, int len, const char *saddr, int family, char *subaddr, int *subfamily)
 {
    len -= sizeof(*uh);
    if (len < 0)
@@ -173,7 +172,7 @@ int handle_udp(const struct udphdr *uh, int len, char *saddr, int family)
 
    if (uh->uh_sport == uh->uh_dport && uh->uh_dport == htons(5353))
    {
-      proc_dns_response((char*) (uh + 1), len, saddr, family);
+      proc_dns_response((char*) (uh + 1), len, saddr, family, subaddr, subfamily);
    }
 
    return 0;
@@ -206,6 +205,9 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    int flags = 0;
    short vlan = 0;
    int ether_type;
+
+   char subaddr[PA_ADDR_LEN];
+   int subfamily = 0;
 
    if (len < (int) sizeof(*eh))
    {
@@ -274,7 +276,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          len -= ih->ihl * 4;
 
          if (ih->protocol == IPPROTO_UDP)
-            handle_udp((struct udphdr*) next, len, addr, family);
+            handle_udp((struct udphdr*) next, len, addr, family, subaddr, &subfamily);
          break;
 
       case ETHERTYPE_IPV6:
@@ -319,12 +321,14 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
             if (len < (int) sizeof(*i6h) + (int) sizeof(struct udphdr))
                break;
 
-            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family);
+            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family, subaddr, &subfamily);
          }
          break;
    }
 
-   update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+   proto_addr_t *pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+   if (subfamily && pa != NULL)
+      update_entry(pa, subfamily, subaddr, 0);
 
    return FI_ACCEPT;
 }

@@ -38,6 +38,7 @@
 #define MAX_AGE 120
 #define PA_ROUTER 0x1000
 #define PA_CLIENT 0x2000
+#define PA_ADDR_LEN 256
 
 #define AF_VLAN 47
 #define AF_MDNS 5353
@@ -47,7 +48,7 @@ typedef struct proto_addr
    //! address family (0, AF_PACKET, AF_INET, AF_INET6)
    int family;
    //! address
-   char addr[256];
+   char addr[PA_ADDR_LEN];
    //! last time seen
    time_t age;
    //! number of hits
@@ -70,6 +71,7 @@ proto_addr_t *update_table(proto_addr_t *, const char *, int , const char *, int
 void pa_cleanup(proto_addr_t *, int);
 int search_router(proto_addr_t *, char *);
 int search_client(proto_addr_t *, char *, char *);
+int update_entry(proto_addr_t *, int , const char *, int);
 
 #endif
 

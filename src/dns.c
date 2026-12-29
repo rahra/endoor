@@ -44,6 +44,7 @@
 
 #include "endoor.h"
 #include "log.h"
+#include "protoaddr.h"
 
 /*! resolver error codes */
 //! error in function parameters
@@ -410,7 +411,7 @@ int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
  * returned which allows to distinguish the kind of error. The error is one of
  * OCRES_Exxx which are defined in ocatresolv.h (see their for description).
  */
-int proc_dns_response(const char *buf, int msglen, const char *saddr, int family)
+int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, char *subaddr, int *subfamily)
 {
    char name[256];
    struct in6_addr in6;
@@ -493,6 +494,9 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
          {
             oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
             log_msg(LOG_INFO, "found PTR %s for NAME %s", ptr, name);
+            // FIXME: strlcpy()
+            strcpy(subaddr, ptr);
+            *subfamily = AF_MDNS;
          }
       }
 #endif

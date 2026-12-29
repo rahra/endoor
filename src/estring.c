@@ -20,7 +20,7 @@
  * the CLI.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/26
+ *  \date 2026/12/29
  */
 
 #ifdef HAVE_CONFIG_H
@@ -104,6 +104,10 @@ int addr_ntop(int family, const char *src, char *dst, int len)
 
       case AF_VLAN:
          snprintf(dst, len, "%d", *((short*) src));
+         break;
+
+      case AF_MDNS:
+         strlcpy(dst, src, len);
          break;
 
       default:

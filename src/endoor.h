@@ -95,5 +95,8 @@ typedef struct http_param
 size_t strlcpy(char *dst, const char *src, size_t siz);
 #endif
 
+// from dns.c
+int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, char *subaddr, int *subfamily);
+
 #endif
 
