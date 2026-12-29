@@ -68,9 +68,10 @@
  * @param buf Pointer to the beginning of the name.
  * @param buflen Total number of bytes in the buffer.
  * @return The function returns the number of bytes of the name in the message
- * (including the terminating \0 for the root). On error, -1 is returned. The
- * error occurs if there is a format error in the name or buflen was shorter
- * than the name.
+ * (including the terminating \0 for the root).
+ * If the buffer is too small, i.e. there is no \0 at the end it returns buflen.
+ * If it returns invalid data (0x40 - 0xbf) then number of bytes up to but
+ * excluding the invalid character is returned.
  */
 int oc_dn_len(const char *buf, int buflen)
 {
@@ -78,7 +79,7 @@ int oc_dn_len(const char *buf, int buflen)
    uint8_t c;
 
    if (buf == NULL || buflen < 0)
-      return -1;
+      return 0;
 
    if (!buflen)
       return 0;
@@ -97,7 +98,7 @@ int oc_dn_len(const char *buf, int buflen)
       {
          // buffer too small
          if (buflen < c)
-            return -1;
+            return len + buflen;
 
          len += c;
          buflen -= c;
@@ -109,16 +110,16 @@ int oc_dn_len(const char *buf, int buflen)
       if ((c & 0xc0) == 0xc0)
       {
          if (buflen < 1)
-            return -1;
+            return len;
 
          return len + 1;
       }
 
       log_msg(LOG_ERR, "error in DNS name");
-      return -1;
+      return len - 1;
    }
 
-   return -1;
+   return len;
 }
 
 
@@ -298,6 +299,7 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
 
    // get max dn length
    dnlen = msglen - (dn - msg);
+   // make sure dn does not point behind the message
    if (dnlen <= 0)
       return -1;
 
