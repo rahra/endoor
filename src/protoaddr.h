@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/26
+ *  \date 2026/12/29
  */
 
 #ifndef PROTOADDR_H
@@ -39,14 +39,15 @@
 #define PA_ROUTER 0x1000
 #define PA_CLIENT 0x2000
 
-#define AF_VLAN (AF_MAX + 1)
+#define AF_VLAN 47
+#define AF_MDNS 5353
 
 typedef struct proto_addr
 {
    //! address family (0, AF_PACKET, AF_INET, AF_INET6)
    int family;
    //! address
-   char addr[16];
+   char addr[256];
    //! last time seen
    time_t age;
    //! number of hits

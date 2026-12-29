@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/26
+ *  \date 2026/12/29
  */
 
 #ifdef HAVE_CONFIG_H
@@ -113,6 +113,20 @@ int addr_size(int family)
 }
 
 
+void *addr_copy(char *dst, const char *src, int family)
+{
+   int len = addr_size(family);
+
+   if (len)
+      return memcpy(dst, src, len);
+
+   if (family == AF_MDNS)
+      return strcpy(dst, src);
+
+   return dst;
+}
+
+
 /*! Get an empty index in a protocol address list.
  * @param pa Pointer to protocol address list.
  * @return The function returns a valid index which is 0 <= index < pa->size.
@@ -178,7 +192,7 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
          return -1;
       }
       pa->list[i].family = family;
-      memcpy(pa->list[i].addr, addr, addr_size(family));
+      addr_copy(pa->list[i].addr, addr, family);
       pa->cnt++;
 
       char as[64];
@@ -206,7 +220,7 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
 proto_addr_t *update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *addr, int flags)
 {
    int i, j;
-   proto_addr_t *_pa = pa, *ret = pa;
+   proto_addr_t *_pa = pa;
    short vlan = flags & 0xfff;
    flags &= ~0xfff;
 
@@ -242,7 +256,7 @@ int test_proto_addr(const proto_addr_t *src, void *dst0)
 
    if ((src->flags & dst->flags) == dst->flags && src->family == dst->family && src->hits > dst->hits)
    {
-      memcpy(dst->addr, src->addr, addr_size(src->family));
+      addr_copy(dst->addr, src->addr, src->family);
       dst->hits = src->hits;
       return 0;
    }
@@ -272,7 +286,7 @@ int test_ipv4_client(const proto_addr_t *src, void *dst0)
       return -1;
    }
 
-   memcpy(dst->addr, dst1.addr, addr_size(dst1.family));
+   addr_copy(dst->addr, dst1.addr, dst1.family);
    dst->hits = dst1.hits;
    return 0;
 }
@@ -344,7 +358,7 @@ int search_client(proto_addr_t *pa, char *hwaddr, char *addr)
       dst.family = AF_INET;
       dst.hits = 0;
       if ((res = pa_iterate(&pa->list[res], test_ipv4_client, &dst)) < pa->size)
-         memcpy(addr, dst.addr, addr_size(dst.family));
+         addr_copy(addr, dst.addr, dst.family);
    }
    pthread_mutex_unlock(&pa->mutex);
 
