@@ -452,6 +452,16 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
       return OCRES_EFORMAT;
    }
 
+   // create reverse name for received sender IP
+   char target_dn[128], target_name[256];
+   if (family == AF_INET)
+      oc_ip4_ptr(saddr, target_dn);
+   else if (family == AF_INET6)
+      oc_ip6_ptr(saddr, target_dn);
+   else
+      return 0;
+   oc_dn_name(NULL, sizeof(target_dn), target_dn, target_name, sizeof(target_name));
+
    // decode answers RRs
    for (int i = 0; i < ntohs(dh->ancount); i++)
    {
@@ -465,7 +475,7 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
       unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
       unsigned dlen = ntohs(*((uint16_t*) &buf[n + 8]));
 
-#if 1
+#if 0
       // DEBUGGING
       if (type == T_PTR)
          oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
@@ -479,7 +489,11 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
       if (type == T_PTR)
       {
          oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
-         oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
+         if (!strcasecmp(name, target_name))
+         {
+            oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
+            log_msg(LOG_INFO, "found PTR %s for NAME %s", ptr, name);
+         }
       }
 #endif
 

@@ -47,7 +47,7 @@
 #include "estring.h"
 
 #define SNAPLEN 4096
-int proc_dns_response(const char *buf, int msglen);
+int proc_dns_response(const char *buf, int msglen, const char *, int);
 
 
 /*! This is an accept filter. It always returns FI_ACCEPT without any other
@@ -161,7 +161,7 @@ int filter_out_tunnel(if_info_t *ii, char *buf, int len)
  * @param size Size of buffer.
  * @return On success 0 is returned, otherwise -1.
  */
-int handle_udp(const struct udphdr *uh, int len, char *UNUSED(dst), int UNUSED(size))
+int handle_udp(const struct udphdr *uh, int len, char *saddr, int family)
 {
    len -= sizeof(*uh);
    if (len < 0)
@@ -173,7 +173,7 @@ int handle_udp(const struct udphdr *uh, int len, char *UNUSED(dst), int UNUSED(s
 
    if (uh->uh_sport == uh->uh_dport && uh->uh_dport == htons(5353))
    {
-      proc_dns_response((char*) (uh + 1), len);
+      proc_dns_response((char*) (uh + 1), len, saddr, family);
    }
 
    return 0;
@@ -274,7 +274,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          len -= ih->ihl * 4;
 
          if (ih->protocol == IPPROTO_UDP)
-            handle_udp((struct udphdr*) next, len, NULL, 0);
+            handle_udp((struct udphdr*) next, len, addr, family);
          break;
 
       case ETHERTYPE_IPV6:
@@ -282,6 +282,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
             break;
 
          i6h = (struct ip6_hdr*) eh_data;
+         // FIXME: unicast/multicast different the @IPv4 -> check code!
          // check for link local multicasts
          if (IN6_IS_ADDR_MC_LINKLOCAL(&i6h->ip6_dst) && !IN6_IS_ADDR_UNSPECIFIED(&i6h->ip6_src))
          {
@@ -311,6 +312,14 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
                   family = AF_INET6;
                   addr = &i6h->ip6_src;
             }
+         }
+         // check for UDP
+         else if (i6h->ip6_nxt == IPPROTO_UDP || family == AF_INET6)
+         {
+            if (len < (int) sizeof(*i6h) + (int) sizeof(struct udphdr))
+               break;
+
+            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family);
          }
          break;
    }
