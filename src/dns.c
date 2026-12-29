@@ -379,8 +379,11 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
 int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
 {
    // safety check
-   if (buf == NULL || len <= 0)
+   if (buf == NULL || len <= 0 || dn == NULL)
       return 0;
+
+   if (msg == NULL)
+      msg = dn;
 
    int n = oc_dn_name0(0, msg, msglen, dn, buf, len);
 
@@ -407,7 +410,7 @@ int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
  * returned which allows to distinguish the kind of error. The error is one of
  * OCRES_Exxx which are defined in ocatresolv.h (see their for description).
  */
-int proc_dns_response(const char *buf, int msglen)
+int proc_dns_response(const char *buf, int msglen, const char *saddr, int family)
 {
    char name[256];
    struct in6_addr in6;
@@ -425,34 +428,28 @@ int proc_dns_response(const char *buf, int msglen)
    omsglen = msglen;
    msglen -= sizeof(*dh);
 
-   log_msg(LOG_DEBUG, "qr = %d, opcode = %d, id = 0x%04x", dh->qr, dh->opcode, ntohs(dh->id));
    if (!dh->qr || dh->opcode != QUERY)
    {
-      log_msg(LOG_ERR, "DNS is not response");
+      //log_msg(LOG_DEBUG, "DNS is not response");
       return OCRES_EFORMAT;
    }
 
    if (dh->rcode != NOERROR)
    {
-      log_msg(LOG_INFO, "DNS contains error: %d", dh->rcode);
+      log_msg(LOG_DEBUG, "DNS contains error: %d", dh->rcode);
       return OCRES_ERCODE;
    }
 
    if (!dh->aa)
    {
-      log_msg(LOG_INFO, "DNS response is not authoritative");
+      log_msg(LOG_DEBUG, "DNS response is not authoritative");
       return OCRES_EFORMAT;
    }
 
    if (dh->qdcount)
    {
-      log_msg(LOG_INFO, "DNS response contains queries");
+      log_msg(LOG_DEBUG, "DNS response contains queries");
       return OCRES_EFORMAT;
-   }
-
-   if (ntohs(dh->ancount) == 1 && !dh->arcount)
-   {
-      log_msg(LOG_INFO, "1/0");
    }
 
    // decode answers RRs
@@ -462,19 +459,29 @@ int proc_dns_response(const char *buf, int msglen)
 
       n = oc_dn_len(buf, msglen);
 
-      int m = oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
       unsigned type = ntohs(*((uint16_t*) &buf[n]));
       unsigned class = ntohs(*((uint16_t*) &buf[n + 2])) & 0x7fff;
       unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
       unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
       unsigned dlen = ntohs(*((uint16_t*) &buf[n + 8]));
 
+#if 1
+      // DEBUGGING
       if (type == T_PTR)
          oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
       else
          ptr[0] = '\0';
 
-      log_msg(LOG_INFO, "DNS[%d]: %d/%d %s %d %d %d %d '%s'", i, n, m, name, type, class, ttl, dlen, ptr);
+      oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
+
+      log_msg(LOG_INFO, "DNS[%d]: %s %d %d %d %d '%s'", i, name, type, class, ttl, dlen, ptr);
+#else
+      if (type == T_PTR)
+      {
+         oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
+         oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
+      }
+#endif
 
       buf += n + 10 + dlen;
       msglen -= n + 10 + dlen;
