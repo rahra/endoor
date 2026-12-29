@@ -65,7 +65,7 @@ typedef struct proto_addr
 
 
 int init_mac_table(proto_addr_t *, int , int );
-int update_table(proto_addr_t *, const char *, int , const char *, int );
+proto_addr_t *update_table(proto_addr_t *, const char *, int , const char *, int );
 void pa_cleanup(proto_addr_t *, int);
 int search_router(proto_addr_t *, char *);
 int search_client(proto_addr_t *, char *, char *);

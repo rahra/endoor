@@ -324,9 +324,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          break;
    }
 
-   // collect only addresses of ARP/NDP (not any frame)
-   //if (family != AF_PACKET)
-      (void) update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+   update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
 
    return FI_ACCEPT;
 }

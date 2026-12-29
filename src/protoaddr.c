@@ -203,10 +203,10 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
  * If the address table is full and the address could not be added, -1 is
  * returned.
  */
-int update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *addr, int flags)
+proto_addr_t *update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *addr, int flags)
 {
-   int i;
-   proto_addr_t *_pa = pa;
+   int i, j;
+   proto_addr_t *_pa = pa, *ret = pa;
    short vlan = flags & 0xfff;
    flags &= ~0xfff;
 
@@ -216,19 +216,23 @@ int update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *a
 
    if (vlan)
    {
-      int j = i;
+      j = i;
       if ((i = update_entry(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
          goto ut_exit;
       _pa = &pa->list[j];
    }
 
    if (family != AF_PACKET)
+   {
+      j = i;
       if ((i = update_entry(&_pa->list[i], family, addr, flags)) == -1)
          goto ut_exit;
+      _pa = &pa->list[j];
+   }
 
    ut_exit:
    pthread_mutex_unlock(&pa->mutex);
-   return i;
+   return i == -1 ? NULL : &_pa->list[i];
 }
 
 
