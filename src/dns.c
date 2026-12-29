@@ -282,8 +282,8 @@ int oc_name_dn(const char *name, char *buf, int len)
  * @param dn Pointer to name within the message to decode.
  * @param buf Pointer to the destination buffer.
  * @param len Size of the destination buffer.
- * @return The function returns the length of the decoded string or -1 in case
- * of error.
+ * @return The function returns the length of the decoded string. The string
+ * may not necessarily be \0-terminated.
  */
 static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, char *buf, int len)
 {
@@ -294,14 +294,14 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
    if (level > MAX_DECOMPRESS_LEVEL)
    {
       log_msg(LOG_WARNING, "maximum recursion level, probably malicious dns response");
-      return -1;
+      return 0;
    }
 
    // get max dn length
    dnlen = msglen - (dn - msg);
    // make sure dn does not point behind the message
    if (dnlen <= 0)
-      return -1;
+      return 0;
 
    for (wlen = 0; len > 0 && dnlen > 0;)
    {
@@ -327,7 +327,17 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
 
          // check if dest buffer is long enough
          if (len <= c || dnlen < c)
-            return -1;
+         {
+            if (len < c)
+               c = len;
+            if (len == c)
+               c--;
+            if (dnlen < c)
+               c = dnlen;
+            memcpy(buf, dn, c);
+            buf[c] = '\0';
+            return wlen + c;
+         }
 
          // copy label to dest buffer and handle counters
          memcpy(buf, dn, c);
@@ -348,11 +358,11 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
             len--;
             wlen++;
          }
-         return oc_dn_name0(level + 1, msg, msglen, msg + *((unsigned char*) dn) + ((c & 0x3f) << 8), buf, len);
+         return oc_dn_name0(level + 1, msg, msglen, msg + *((unsigned char*) dn) + ((c & 0x3f) << 8), buf, len) + wlen;
       }
    }
 
-   return -1;
+   return wlen;
 }
 
 
@@ -363,12 +373,25 @@ static int oc_dn_name0(int level, const char *msg, int msglen, const char *dn, c
  * @param dn Pointer to name within the message to decoded.
  * @param buf Pointer to the destination buffer.
  * @param len Size of the destination buffer.
- * @return The function returns the length of the decoded string or -1 in case
- * of error.
+ * @return The function returns the length of the decoded string which is
+ * always 0 <= ret < len.
  */
 int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
 {
-   return oc_dn_name0(0, msg, msglen, dn, buf, len);
+   // safety check
+   if (buf == NULL || len <= 0)
+      return 0;
+
+   int n = oc_dn_name0(0, msg, msglen, dn, buf, len);
+
+   // safety check for \0 termination
+   if (n >= len)
+   {
+      n = len - 1;
+      buf[n] = '\0';
+   }
+
+   return n;
 }
 
 
@@ -439,7 +462,7 @@ int proc_dns_response(const char *buf, int msglen)
 
       n = oc_dn_len(buf, msglen);
 
-      oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
+      int m = oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
       unsigned type = ntohs(*((uint16_t*) &buf[n]));
       unsigned class = ntohs(*((uint16_t*) &buf[n + 2])) & 0x7fff;
       unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
@@ -451,7 +474,7 @@ int proc_dns_response(const char *buf, int msglen)
       else
          ptr[0] = '\0';
 
-      log_msg(LOG_INFO, "DNS[%d]: %d %s %d %d %d %d '%s'", i, n, name, type, class, ttl, dlen, ptr);
+      log_msg(LOG_INFO, "DNS[%d]: %d/%d %s %d %d %d %d '%s'", i, n, m, name, type, class, ttl, dlen, ptr);
 
       buf += n + 10 + dlen;
       msglen -= n + 10 + dlen;
