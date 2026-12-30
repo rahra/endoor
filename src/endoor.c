@@ -284,7 +284,9 @@ void get_bearer(const char *path)
    }
 
    buf[len] = '\0';
-   bearer_ = strtok(buf, " \t\r\n");
+   char *bearer = strtok(buf, " \t\r\n");
+   if (bearer != NULL)
+      bearer_ = strdup(bearer);
 
 gb_exit:
    close(fd);
