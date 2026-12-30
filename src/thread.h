@@ -43,6 +43,7 @@ void wait_thread_cnt(int);
 void inc_thread_cnt(void);
 char *thread_name(char *, int);
 void join_threads(void);
+void drop_privileges(const char *);
 
 
 #endif

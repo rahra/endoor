@@ -27,6 +27,10 @@
 #include <string.h>
 #include <errno.h>
 #include <pthread.h>
+#include <pwd.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <sys/types.h>
 
 #include "endoor.h"
 #include "thread.h"
@@ -161,5 +165,31 @@ void join_threads(void)
       }
       pthread_mutex_unlock(&mutex_);
    }
+}
+
+
+void drop_privileges(const char *username)
+{
+   struct passwd *pwd;
+   uid_t uid = 65534;
+   gid_t gid = 65534;
+
+   // safety check
+   if (username == NULL)
+      return;
+
+   // getting passwd info for user
+   log_debug("getting user info for \"%s\"", CNF(usrname));
+   if ((pwd = getpwnam(username)) == NULL)
+      log_msg(LOG_WARNING, "can't get information for user \"%s\", defaulting to uid %d", username, uid);
+   else
+      uid = pwd->pw_uid, gid = pwd->pw_gid;
+
+   log_msg(LOG_INFO, "dropping privileges to %d:%d", uid, gid);
+
+   if (setgid(gid))
+      log_msg(LOG_ERR, "could not change gid: \"%s\"", strerror(errno)), exit(1);
+   if (setuid(uid))
+      log_msg(LOG_ERR, "could not change uid: \"%s\"", strerror(errno)), exit(1);
 }
 

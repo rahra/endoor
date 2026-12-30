@@ -255,6 +255,8 @@ void usage(const char *cmd)
          "  -p <port> ......... Port for HTTP listener, 0 to disable.\n"
          "  -r <hwaddr> ....... Set hardware address of router to <hwaddr>.\n"
          "  -s <num_states> ... Maximum of state table entries (default = %d).\n"
+         "  -u <username> ..... Drop privileges to <username> after initialization.\n"
+         "  -v ................ Output version and exit.\n"
          "  -w <pcap> ......... Write packets to file.\n"
          "  -x <authfile> ..... Read HTTP authorization bearer from <authfile>.\n",
          cmd, STATETABLESIZE
@@ -301,13 +303,14 @@ int main(int argc, char **argv)
    http_param_t hp;
    int http_port = DEFAULT_PORT;
    int nocli = 0;
+   char *username = NULL;
 
    memset(&hp, 0, sizeof(hp));
    memset(ii, 0, sizeof(ii));
    strlcpy(ii[1].ifname, "eth0", sizeof(ii[1].ifname));
    strlcpy(ii[0].ifname, "eth1", sizeof(ii[0].ifname));
 
-   while ((c = getopt(argc, argv, "a:Cdhi:o:p:r:s:vw:x:")) != -1)
+   while ((c = getopt(argc, argv, "a:Cdhi:o:p:r:s:u:vw:x:")) != -1)
    {
       switch (c)
       {
@@ -348,6 +351,10 @@ int main(int argc, char **argv)
             http_port = atoi(optarg);
             if (http_port < 0 || http_port >= 65536)
                http_port = DEFAULT_PORT;
+            break;
+
+         case 'u':
+            username = optarg;
             break;
 
          case 'v':
@@ -401,6 +408,12 @@ int main(int argc, char **argv)
 
    ii[1].wfd = ii[0].wfd;
 
+   if (http_port)
+      hp.fd = init_tcp_listen(http_port);
+
+   if (username != NULL)
+      drop_privileges(username);
+
    for (int i = 0; i < 3; i++)
    {
       snprintf(name, sizeof(name), "recv%d", i);
@@ -414,7 +427,6 @@ int main(int argc, char **argv)
 
    if (http_port)
    {
-      hp.fd = init_tcp_listen(http_port);
       hp.ii = &ii[1];
       for (int i = 0; i < 3; i++)
       {
