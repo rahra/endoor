@@ -1,6 +1,6 @@
 
 AC_PREREQ([2.69])
-AC_INIT([endoor],[[3.0.0]],[bf@abenteuerland.at])
+AC_INIT([endoor],[[3.1.0]],[bf@abenteuerland.at])
 AM_INIT_AUTOMAKE([-Wall -Werror])
 AC_SUBST([CFLAGS], [["$CFLAGS -Wall -Wextra -O2"]])
 AC_CONFIG_HEADERS([config.h])
