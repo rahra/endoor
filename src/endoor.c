@@ -249,7 +249,8 @@ void usage(const char *cmd)
          "usage: %s [options]\n"
          "  -a <age> .......... Set max age of addresses. 0 means infinity.\n"
          "  -C ................ Disable CLI.\n"
-         "  -d ................ Output debug info.\n"
+         "  -D <level> ........ Set output severity level (0 <= level <= 7).\n"
+         "  -d ................ Output debug info (short hand for -D 7).\n"
          "  -i <inif> ......... Name of inside interface.\n"
          "  -o <outif> ........ Name of outside interface.\n"
          "  -p <port> ......... Port for HTTP listener, 0 to disable.\n"
@@ -312,7 +313,7 @@ int main(int argc, char **argv)
    strlcpy(ii[1].ifname, "eth0", sizeof(ii[1].ifname));
    strlcpy(ii[0].ifname, "eth1", sizeof(ii[0].ifname));
 
-   while ((c = getopt(argc, argv, "a:Cdhi:o:p:r:s:u:vw:x:")) != -1)
+   while ((c = getopt(argc, argv, "a:CD:dhi:o:p:r:s:u:vw:x:")) != -1)
    {
       switch (c)
       {
@@ -323,6 +324,14 @@ int main(int argc, char **argv)
 
          case 'C':
             nocli = 1;
+            break;
+
+         case 'D':
+            debug_level_ = atoi(optarg);
+            if (debug_level_ < 0)
+               debug_level_ = 0;
+            if (debug_level_ > 7)
+               debug_level_ = 7;
             break;
 
          case 'd':
