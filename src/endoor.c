@@ -20,7 +20,7 @@
  * the cli.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/28
+ *  \date 2026/12/30
  */
 
 #ifdef HAVE_CONFIG_H
@@ -248,6 +248,7 @@ void usage(const char *cmd)
    printf(
          "usage: %s [options]\n"
          "  -a <age> .......... Set max age of addresses. 0 means infinity.\n"
+         "  -C ................ Disable CLI.\n"
          "  -d ................ Output debug info.\n"
          "  -i <inif> ......... Name of inside interface.\n"
          "  -o <outif> ........ Name of outside interface.\n"
@@ -299,19 +300,24 @@ int main(int argc, char **argv)
    char name[16];
    http_param_t hp;
    int http_port = DEFAULT_PORT;
+   int nocli = 0;
 
    memset(&hp, 0, sizeof(hp));
    memset(ii, 0, sizeof(ii));
    strlcpy(ii[1].ifname, "eth0", sizeof(ii[1].ifname));
    strlcpy(ii[0].ifname, "eth1", sizeof(ii[0].ifname));
 
-   while ((c = getopt(argc, argv, "a:dhi:o:p:r:s:vw:x:")) != -1)
+   while ((c = getopt(argc, argv, "a:Cdhi:o:p:r:s:vw:x:")) != -1)
    {
       switch (c)
       {
          case 'a':
             set_max_age(atoi(optarg));
             log_msg(LOG_DEBUG, "max_age_ = %d", set_max_age(-1));
+            break;
+
+         case 'C':
+            nocli = 1;
             break;
 
          case 'd':
@@ -421,7 +427,10 @@ int main(int argc, char **argv)
    // wait for all threads to be ready
    wait_thread_cnt(6);
    //run cli
-   cli(stdin, stdout, ii, 3);
+   if (!nocli)
+      cli(stdin, stdout, ii, 3);
+   else
+      join_threads();
 
    if (ii[0].wfd > 0)
       close(ii[0].wfd);

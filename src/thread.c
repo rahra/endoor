@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -19,7 +19,7 @@
  * This file contains the code for thread handling.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/06
+ *  \date 2026/12/30
  */
 
 #include <stdio.h>
@@ -141,5 +141,25 @@ void inc_thread_cnt(void)
    th_cnt_++;
    pthread_cond_broadcast(&th_cnd_);
    pthread_mutex_unlock(&th_mtx_);
+}
+
+
+void join_threads(void)
+{
+   pthread_t th;
+
+   for (int i = 0; i < MAX_THREADS; i++)
+   {
+      pthread_mutex_lock(&mutex_);
+      if (th_[i].id)
+      {
+         th = th_[i].th;
+         pthread_mutex_unlock(&mutex_);
+         pthread_join(th, NULL);
+         pthread_mutex_lock(&mutex_);
+         th_[i].id = 0;
+      }
+      pthread_mutex_unlock(&mutex_);
+   }
 }
 
