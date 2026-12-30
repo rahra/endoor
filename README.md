@@ -1,5 +1,7 @@
 # Endoor
 
+**Update 2026/12/30:** You may have a look at my new network monitoring service [NetLurk](https://github.com/rahra/netlurk) which interfaces with **Endoor**. It allows for a multi-network observation and lets you manage the devices in a modern UI.
+
 Endoor is a powerful penetration testing tool which supports network
 reconnaissance and network infiltration.  Endoor is intended to be run on a
 small device with 2 Ethernet interfaces, such as a Raspberry Pi, and shall be
