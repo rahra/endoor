@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -21,7 +21,7 @@
  * https://www.json.org/json-en.html
  *
  *  \author Bernhard R. Fischer, <bf@abenteuerland.at>
- *  \date 2025/07/07
+ *  \date 2026/12/30
  */
 
 #ifdef HAVE_CONFIG_H
@@ -95,12 +95,12 @@ int stresc(const char *src, int slen, char *dst, int dlen, const char *echars, c
       dlen = slen * 2 + 1;
 
    dlen--;
-   for (len = 0; slen > 0 && len < dlen; src++, slen--, len++, dst++)
+   for (len = 0; slen > 0 && len < dlen; src++, slen--, len++)
    {
       if ((n = strpos(echars, *src)) == -1)
       {
          if (dst != NULL)
-            *dst = *src;
+            *dst++ = *src;
          continue;
       }
 
@@ -111,7 +111,7 @@ int stresc(const char *src, int slen, char *dst, int dlen, const char *echars, c
       if (dst != NULL)
       {
          *dst++ = '\\';
-         *dst = uchars[n];
+         *dst++ = uchars[n];
       }
 
       len++;
