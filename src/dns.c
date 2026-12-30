@@ -1,6 +1,6 @@
 /* Copyright 2008-2026 Bernhard R. Fischer.
  *
- * This file is part of OnionCat.
+ * This file is part of Endoor.
  *
  * OnionCat is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -12,23 +12,16 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with OnionCat. If not, see <http://www.gnu.org/licenses/>.
+ * along with Endoor. If not, see <http://www.gnu.org/licenses/>.
  */
 
-/*! \file ocatresolv.c
- *  This file contains all code for the OnionCat name/revptr resolution as well
- *  as the server code.
- *  There is no portable thread-safe low level resolver interface, thus, I
- *  wrote the code completely new for OnionCat. Although it is not a full
- *  resolver nor a full nameserver. It just implements those parts which are
- *  necessary as far as to conform to the standards, which is mainly RFC1034
- *  and RFC1035.
- *
- *  Note: The code previously found in this file was deleted since it was never
- *  used.
+/*! \file dns.c
+ *  This file contains all code for the DNS packet decoding.
+ *  These functions where originally written for OnionCat were taken from
+ *  there (see ocatresolv.c).
  *
  *  \author Bernhard Fischer <bf@abenteuerland.at>
- *  \date 2026/12/16
+ *  \date 2026/12/30
  */
 
 #ifdef HAVE_CONFIG_H
@@ -60,7 +53,9 @@
 //! internal hosts db error
 #define OCRES_EHDB -6
 
+//! max length of IPv6 rev name (1.2.3.4.....ip6.arpa.)
 #define IP6REVLEN 74
+//! max length of IPv4 rev name (123.123.123.123.in-addr.arpa.)
 #define IP4REVLEN 30
 
 
@@ -165,44 +160,6 @@ void oc_ip4_ptr(const char *inaddr, char *dst)
       dst += len;
    }
    strcpy(dst, "\007in-addr\004arpa");
-}
-
-
-static int a2b(char a)
-{
-   if (a >= '0' && a <= '9')
-      return a - '0';
-   if (a >= 'a' && a <= 'f')
-      return a - 'a' + 0xa;
-   if (a >= 'A' && a <= 'F')
-      return a - 'A' + 0xa;
-   return -1;
-}
-
-
-/*! This function converts an ip6 DNS reverse pointer (e.g.
- * 1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.4.0.0.0.3.0.0.0.2.0.0.0.1.0.0.0.ip6.arpa.)
- * to an IPv6 address in its binary format (struct in6_addr).
- * @param buf Pointer to the reverse pointer as found in a DNS message as
- * described in RFC1035.
- * @param in6 Destination pointer. The destination must be at least 16 bytes
- * long.
- * @return On success 0 is returned. In case of a format error -1 is returned.
- */
-int oc_rev6ptr_addr(const char *buf, char *in6)
-{
-   int i, x, c;
-
-   memset(in6, 0, 16);
-   for (i = 31, x = 0; i >= 0; i--, x ^= 1)
-   {
-      if (*buf++ != '\001')
-         return -1;
-      if ((c = a2b(*buf++)) == -1)
-         return -1;
-      in6[i >> 1] |= c << (4 * x);
-   }
-   return 0;
 }
 
 
@@ -399,23 +356,21 @@ int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
 }
 
 
-/*! This function processes the response message of a DNS query and adds the
- * answer to the internal hosts db if the message was correct. A thourough
- * error checking of the message is done.
+/*! This function processes the records found in the answer section of (m)DNS
+ * responses. It looks for PTR records and if the reverse name mapped to saddr
+ * matches it copies the decoded name to which the PTR points into subaddr and
+ * sets *subfamily to 5353.
  * @param buf Pointer to the received message.
  * @param msglen Length of the message in bytes.
  * @param orig_id Expected id (which was set in the original query).
  * @param org_addr Address which was queried.
  * @param ns_src Source of the name server which was queried.
- * @return On success, the function returned 0. On error a negative value is
+ * @return On success, the function returns 0. On error a negative value is
  * returned which allows to distinguish the kind of error. The error is one of
- * OCRES_Exxx which are defined in ocatresolv.h (see their for description).
+ * OCRES_Exxx which are defined above.
  */
 int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, char *subaddr, int *subfamily)
 {
-   char name[256];
-   struct in6_addr in6;
-   unsigned ttl;
    HEADER *dh;
    int n, omsglen;
 
@@ -471,22 +426,11 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
       n = oc_dn_len(buf, msglen);
 
       unsigned type = ntohs(*((uint16_t*) &buf[n]));
-      unsigned class = ntohs(*((uint16_t*) &buf[n + 2])) & 0x7fff;
-      unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
-      unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
+      //unsigned class = ntohs(*((uint16_t*) &buf[n + 2])) & 0x7fff;
+      //unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
+      //unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
       unsigned dlen = ntohs(*((uint16_t*) &buf[n + 8]));
 
-#if 0
-      // DEBUGGING
-      if (type == T_PTR)
-         oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
-      else
-         ptr[0] = '\0';
-
-      oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
-
-      log_msg(LOG_INFO, "DNS[%d]: %s %d %d %d %d '%s'", i, name, type, class, ttl, dlen, ptr);
-#else
       if (type == T_PTR)
       {
          oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
@@ -494,60 +438,14 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
          {
             oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
             log_msg(LOG_INFO, "found PTR %s for NAME %s", ptr, name);
-            // FIXME: strlcpy()
-            strcpy(subaddr, ptr);
+            strlcpy(subaddr, ptr, PA_ADDR_LEN);
             *subfamily = AF_MDNS;
          }
       }
-#endif
 
       buf += n + 10 + dlen;
       msglen -= n + 10 + dlen;
    }
-
-#if 0
-   // check if it is a IN PTR query
-   if (*((uint16_t*) &buf[n]) != htons(T_PTR) || *((uint16_t*) &buf[n + 2]) != htons(C_IN))
-   {
-      log_debug("no ptr query response");
-      return OCRES_EFORMAT;
-   }
-
-   // convert reverse name to address
-   if (oc_rev6ptr_addr(buf, (char*) &in6) == -1)
-   {
-      log_debug("name error");
-      return OCRES_EFORMAT;
-   }
-
-   // advance buffer to answer section
-   buf += n + 2 + 2;
-   msglen -= n + 2 + 2;
-   n = oc_dn_len(buf, msglen);
-
-   if (n == -1 || *((uint16_t*) &buf[n]) != htons(T_PTR) || *((uint16_t*) &buf[n + 2]) != htons(C_IN))
-   {
-      log_msg(LOG_ERR, "malformed answer");
-      return OCRES_EFORMAT;
-   }
-
-   ttl = ntohl(*((uint32_t*) &buf[n + 4]));
-
-   if (oc_dn_name((char*) dh, omsglen, buf + n + 10, name, sizeof(name)) == -1)
-   {
-      log_msg(LOG_WARNING, "could not decode name");
-      return OCRES_EFORMAT;
-   }
-
-   log_msg(LOG_INFO, "DNS server replied name: %s", name);
-   /*
-   if (hosts_add_entry(org_addr, name, dh->aa && ns_src <= HSRC_HOSTS ? HSRC_NET_AA : HSRC_NET, time(NULL), ttl) == -1)
-   {
-      log_msg(LOG_WARNING, "could not add new hosts entry: %s", name);
-      return OCRES_EHDB;
-   }
-   */
-#endif
 
    return 0;
 }
