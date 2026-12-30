@@ -154,14 +154,19 @@ forwarding any frames.
 To run it in monitoring mode start it as follows:
 
 ```shell
-endoor -i null -o eth0 -a 7200
+endoor -i null -o eth0 -a 7200 -u nobody
 ```
 
 Option `-i null` disables the inside network interface within Endoor. Option `-a 7200`
-lets it prune network addresses from its internal list after two hours.
+lets it prune network addresses from its internal list after two hours. Option
+`-u nobody` causes it to drop privileges to the unprivileged user `nobody`
+after initialization. This is recommended int a safe network environment. Of
+course you can add a dedicated user instead of `nobody` if you like. You could
+further disable the CLI with option `-C` and start it from `systemd`.
 
-You can now query the observed network addresses either directly on its command line with
-the command `addr` or by using the built-in API (see below).
+Now you can query the observed network addresses either directly on its command
+line with the command `addr` (if you didn't disable the CLI) or by using the
+built-in API (see below).
 
 # API
 
