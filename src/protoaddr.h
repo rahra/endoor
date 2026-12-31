@@ -36,12 +36,18 @@
 #define HWADDR_CMP(x, y) memcmp(x, y, 6)
 
 #define MAX_AGE 120
+// flags (bits >= 16 may be used for custom addresses)
+//! address is router
 #define PA_ROUTER 0x1000
+//! address is client on inside interface
 #define PA_CLIENT 0x2000
+//! max length of proto address
 #define PA_ADDR_LEN 256
 
+/* All address families defined here should be greater than AF_MAX(46). */
 #define AF_VLAN 47
 #define AF_MDNS 5353
+#define AF_NBNS 137
 
 typedef struct proto_addr
 {

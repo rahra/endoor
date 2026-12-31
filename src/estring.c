@@ -106,6 +106,7 @@ int addr_ntop(int family, const char *src, char *dst, int len)
          snprintf(dst, len, "%d", *((short*) src));
          break;
 
+      case AF_NBNS:
       case AF_MDNS:
          strlcpy(dst, src, len);
          break;

@@ -461,3 +461,80 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
    return 0;
 }
 
+
+/*! This function processes NetBIOS Name Service (NBNS) registration.
+ * If the source address matches it adds a new name with type 137.
+ * @param buf Pointer to the received message.
+ * @param msglen Length of the message in bytes.
+ * @param orig_id Expected id (which was set in the original query).
+ * @param org_addr Address which was queried.
+ * @param ns_src Source of the name server which was queried.
+ * @return On success, the function returns 0. On error a negative value is
+ * returned which allows to distinguish the kind of error. The error is one of
+ * OCRES_Exxx which are defined above.
+ */
+int proc_nbns_reg(const char *buf, int msglen, const char *saddr, int family, proto_addr_t *pa)
+{
+   HEADER *dh;
+   int n, omsglen;
+   char name[256];
+
+   // safety check
+   if (buf == NULL || msglen < (int) sizeof(*dh))
+      return OCRES_EPARAM;
+
+   // init pointers
+   dh = (HEADER*) buf;
+   buf = (char*) (dh + 1);
+   omsglen = msglen;
+   msglen -= sizeof(*dh);
+
+   if (dh->qr || dh->opcode != 5)
+   {
+      //log_msg(LOG_DEBUG, "DNS is not response");
+      return OCRES_EFORMAT;
+   }
+
+   if (ntohs(dh->qdcount) != 1 || dh->ancount || dh->nscount)
+   {
+      log_msg(LOG_DEBUG, "NBNS registration contains ill qdcount");
+      return OCRES_EFORMAT;
+   }
+
+   // get query name length and skip query data
+   n = oc_dn_len(buf, msglen);
+   buf += n + 4;
+   msglen -= n + 4;
+
+   // decode additional RRs
+   for (int i = 0; i < ntohs(dh->arcount); i++)
+   {
+      n = oc_dn_len(buf, msglen);
+
+      unsigned type = ntohs(*((uint16_t*) &buf[n]));
+      //unsigned class = ntohs(*((uint16_t*) &buf[n + 2])) & 0x7fff;
+      //unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
+      //unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
+      unsigned dlen = ntohs(*((uint16_t*) &buf[n + 8]));
+      const char *data = buf + n + 10;
+
+      // check for type NB
+      if (type == 32)
+      {
+         char nbname[PA_ADDR_LEN];
+         int l, flags;
+
+         name[0] = oc_dn_name((char*) dh, omsglen, buf, name + 1, sizeof(name) - 1);
+         l = decode_nbname(name, name[0] + 1, nbname, sizeof(nbname));
+         flags = l >= 16 ? nbname[15] << 16 : 0;
+         log_msg(LOG_INFO, "found NB registration %s", nbname);
+         update_entry(pa, AF_NBNS, nbname, flags);
+      }
+
+      buf += n + 10 + dlen;
+      msglen -= n + 10 + dlen;
+   }
+
+   return 0;
+}
+

@@ -120,8 +120,11 @@ void *addr_copy(char *dst, const char *src, int family)
    if (len)
       return memcpy(dst, src, len);
 
-   if (family == AF_MDNS)
-      return strcpy(dst, src);
+   if (family == AF_MDNS || family == AF_NBNS)
+   {
+      strlcpy(dst, src, PA_ADDR_LEN);
+      return dst;
+   }
 
    return dst;
 }
@@ -134,7 +137,7 @@ int addr_cmp(const char *dst, const char *src, int family)
    if (len)
       return memcmp(dst, src, addr_size(family));
 
-   if (family == AF_MDNS)
+   if (family == AF_MDNS || family == AF_NBNS)
       // FIXME: shoud be return strncmp(dst, src, PA_ADDR_LEN);
       return strcmp(dst, src);
 

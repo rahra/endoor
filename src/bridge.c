@@ -179,6 +179,7 @@ int handle_udp(const struct udphdr *uh, int len, const char *saddr, int family, 
    // NBNS
    if (uh->uh_dport == htons(137))
    {
+      proc_nbns_reg((char*) (uh + 1), len, saddr, family, pa);
    }
 
    return 0;
