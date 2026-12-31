@@ -160,7 +160,7 @@ int filter_out_tunnel(if_info_t *ii, char *buf, int len)
  * @param size Size of buffer.
  * @return On success 0 is returned, otherwise -1.
  */
-int handle_udp(const struct udphdr *uh, int len, const char *saddr, int family, char *subaddr, int *subfamily)
+int handle_udp(const struct udphdr *uh, int len, const char *saddr, int family, proto_addr_t *pa)
 {
    len -= sizeof(*uh);
    if (len < 0)
@@ -170,9 +170,15 @@ int handle_udp(const struct udphdr *uh, int len, const char *saddr, int family, 
    {
    }
 
+   // mDNS
    if (uh->uh_sport == uh->uh_dport && uh->uh_dport == htons(5353))
    {
-      proc_dns_response((char*) (uh + 1), len, saddr, family, subaddr, subfamily);
+      proc_dns_response((char*) (uh + 1), len, saddr, family, pa);
+   }
+
+   // NBNS
+   if (uh->uh_dport == htons(137))
+   {
    }
 
    return 0;
@@ -206,6 +212,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    short vlan = 0;
    int ether_type;
 
+   proto_addr_t *pa = NULL;
    char subaddr[PA_ADDR_LEN];
    int subfamily = 0;
 
@@ -276,7 +283,10 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          len -= ih->ihl * 4;
 
          if (ih->protocol == IPPROTO_UDP)
-            handle_udp((struct udphdr*) next, len, addr, family, subaddr, &subfamily);
+         {
+            pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+            handle_udp((struct udphdr*) next, len, addr, family, pa);
+         }
          break;
 
       case ETHERTYPE_IPV6:
@@ -321,14 +331,16 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
             if (len < (int) sizeof(*i6h) + (int) sizeof(struct udphdr))
                break;
 
-            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family, subaddr, &subfamily);
+            pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family, pa);
          }
          break;
    }
 
-   proto_addr_t *pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
-   if (subfamily && pa != NULL)
-      update_entry(pa, subfamily, subaddr, 0);
+   if (pa == NULL)
+      update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
+   //if (subfamily && pa != NULL)
+      //update_entry(pa, subfamily, subaddr, 0);
 
    return FI_ACCEPT;
 }

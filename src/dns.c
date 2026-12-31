@@ -369,7 +369,7 @@ int oc_dn_name(const char *msg, int msglen, const char *dn, char *buf, int len)
  * returned which allows to distinguish the kind of error. The error is one of
  * OCRES_Exxx which are defined above.
  */
-int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, char *subaddr, int *subfamily)
+int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, proto_addr_t *pa)
 {
    HEADER *dh;
    int n, omsglen;
@@ -430,16 +430,27 @@ int proc_dns_response(const char *buf, int msglen, const char *saddr, int family
       //unsigned cflush = ntohs(*((uint16_t*) &buf[n + 2])) & 0x8000;
       //unsigned ttl = ntohl(*((uint32_t*) &buf[n + 4]));
       unsigned dlen = ntohs(*((uint16_t*) &buf[n + 8]));
+      const char *data = buf + n + 10;
 
       if (type == T_PTR)
       {
          oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
          if (!strcasecmp(name, target_name))
          {
-            oc_dn_name((char*) dh, omsglen, buf + n + 10, ptr, sizeof(ptr));
+            oc_dn_name((char*) dh, omsglen, data, ptr, sizeof(ptr));
             log_msg(LOG_INFO, "found PTR %s for NAME %s", ptr, name);
-            strlcpy(subaddr, ptr, PA_ADDR_LEN);
-            *subfamily = AF_MDNS;
+            update_entry(pa, AF_MDNS, ptr, 0);
+            //strlcpy(subaddr, ptr, PA_ADDR_LEN);
+            //*subfamily = AF_MDNS;
+         }
+      }
+      else if ((type == T_A && family == AF_INET) || (type == T_AAAA && family == AF_INET6))
+      {
+         if ((int) dlen == addr_size(family) && !addr_cmp(saddr, data, family))
+         {
+            oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
+            log_msg(LOG_INFO, "found %s %s", type == T_AAAA ? "AAAA" : "A", name);
+            update_entry(pa, AF_MDNS, name, 0);
          }
       }
 

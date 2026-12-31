@@ -135,6 +135,7 @@ int addr_cmp(const char *dst, const char *src, int family)
       return memcmp(dst, src, addr_size(family));
 
    if (family == AF_MDNS)
+      // FIXME: shoud be return strncmp(dst, src, PA_ADDR_LEN);
       return strcmp(dst, src);
 
    return -1;

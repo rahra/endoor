@@ -49,6 +49,8 @@
 #include <netinet/ether.h>
 #endif
 
+#include "protoaddr.h"
+
 #ifdef UNUSED
 #elif defined(__GNUC__)
 # define UNUSED(x) UNUSED_ ## x __attribute__((unused))
@@ -96,7 +98,7 @@ size_t strlcpy(char *dst, const char *src, size_t siz);
 #endif
 
 // from dns.c
-int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, char *subaddr, int *subfamily);
+int proc_dns_response(const char *buf, int msglen, const char *saddr, int family, proto_addr_t *);
 
 #endif
 
