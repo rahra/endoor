@@ -38,6 +38,7 @@
 #include "endoor.h"
 #include "log.h"
 #include "protoaddr.h"
+#include "netbios.h"
 
 /*! resolver error codes */
 //! error in function parameters
@@ -477,7 +478,7 @@ int proc_nbns_reg(const char *buf, int msglen, const char *saddr, int family, pr
 {
    HEADER *dh;
    int n, omsglen;
-   char name[256];
+   char name[PA_ADDR_LEN];
 
    // safety check
    if (buf == NULL || msglen < (int) sizeof(*dh))
@@ -522,13 +523,27 @@ int proc_nbns_reg(const char *buf, int msglen, const char *saddr, int family, pr
       if (type == 32)
       {
          char nbname[PA_ADDR_LEN];
-         int l, flags;
+         int l, flags, nlen;
 
-         name[0] = oc_dn_name((char*) dh, omsglen, buf, name + 1, sizeof(name) - 1);
-         l = decode_nbname(name, name[0] + 1, nbname, sizeof(nbname));
-         flags = l >= 16 ? nbname[15] << 16 : 0;
-         log_msg(LOG_INFO, "found NB registration %s", nbname);
-         update_entry(pa, AF_NBNS, nbname, flags);
+         oc_dn_name((char*) dh, omsglen, buf, name, sizeof(name));
+         // first label should be always of length 0x20 (32)
+         if (oc_label_len(name) == 0x20)
+         {
+            // decode first NetBIOS-encoded 1st label
+            if (decode_nblabel(name, 0x20, nbname, sizeof(nbname)) == 16)
+            {
+               // remove trailing spaces
+               l = normalize_nblabel(nbname, 16, &flags);
+               // copy scope (if available)
+               strlcpy(nbname + l, name + 0x20, PA_ADDR_LEN - 0x20);
+               log_msg(LOG_INFO, "found NB registration %s", nbname);
+               update_entry(pa, AF_NBNS, nbname, flags << 16);
+            }
+            else
+               log_msg(LOG_INFO, "NB name '%s' looks invalid", name + 1);
+         }
+         else
+            log_msg(LOG_INFO, "NB name '%s' looks invalid", name + 1);
       }
 
       buf += n + 10 + dlen;

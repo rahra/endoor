@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -16,25 +16,17 @@
  */
 
 /*! \file netbios.h
- * Header for the NetBIOS decoder.
+ * Header for the NetBIOS name decoder.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/06
+ *  \date 2026/12/31
  */
 
 #ifndef NETBIOS_H
 #define NETBIOS_H
 
-typedef struct nbds
-{
-   char type;
-   char flags;
-   int16_t id;
-   uint32_t src;
-   uint16_t sport;
-   uint16_t len;
-   uint16_t off;
-} nbds_t;
+int decode_nblabel(const char *, int , char *, int );
+int normalize_nblabel(char *, int , int *);
 
 
 #endif

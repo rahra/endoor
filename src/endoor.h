@@ -101,9 +101,5 @@ size_t strlcpy(char *dst, const char *src, size_t siz);
 int proc_dns_response(const char *, int , const char *, int , proto_addr_t *);
 int proc_nbns_reg(const char *, int , const char *, int , proto_addr_t *);
 
-// from netbios.c
-int decode_nbname(const char *, int , char *, int );
-
-
 #endif
 
