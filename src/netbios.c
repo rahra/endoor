@@ -1,4 +1,4 @@
-/* Copyright 2022-2025 Bernhard R. Fischer.
+/* Copyright 2022-2026 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -19,7 +19,7 @@
  * This file contains the Netbios packet and name decoder.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2025/07/19
+ *  \date 2026/12/31
  */
 
 #include <stdio.h>
@@ -49,7 +49,7 @@ static int nb_char_valid(char c)
  * odd number or the destination buffer is too small. -2 is returned if the
  * input buffer contains illegal characters.
  */
-int decode_nbname(const char *src, int slen, char *dst, int dsize)
+int decode_nblabel(const char *src, int slen, char *dst, int dsize)
 {
    int dlen;
 
@@ -71,8 +71,58 @@ int decode_nbname(const char *src, int slen, char *dst, int dsize)
 }
 
 
+int decode_nbname(const char *src, int slen, char *dst, int dsize)
+{
+   int n, wlen;
+
+   // safety check
+   if (src == NULL || slen <= 0 || dst == NULL || dsize <= 0)
+      return 0;
+
+   for (wlen = 0; *src != '\0' && dsize > 0;)
+   {
+      if (wlen)
+      {
+         dst[wlen++] = '.';
+         dst++;
+         dsize--;
+      }
+
+      n = decode_nblabel(src + 1, src[0], dst, dsize);
+      if (n <= 0)
+      {
+         break;
+      }
+      dst += n;
+      wlen += n;
+      dsize -= n;
+
+      src += src[0] + 1;
+   }
+
+   dst[wlen] = '\0';
+   return wlen;
+}
+
+
 int check_netbios(const nbds_t *nb, int len)
 {
    return 0;
 }
 
+
+#ifdef TEST_NETBIOS_DECODE
+#include <string.h>
+int main()
+{
+   const char *name1 = " FHEPFCELEHFCEPFFFACACACACACACAAA";
+   const char *name2 = " EEEFFDELFEEPFACNEDEHEPEBFFDGDBCA";
+   int e;
+   char buf[256];
+
+   e = decode_nbname(name1, strlen(name1), buf, sizeof(buf));
+   printf("'%s' 0x%02x\n", buf, buf[15]);
+   e = decode_nbname(name2, strlen(name2), buf, sizeof(buf));
+   printf("'%s' 0x%02x\n", buf, buf[15]);
+}
+#endif
