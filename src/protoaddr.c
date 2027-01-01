@@ -63,7 +63,7 @@ int init_pa_list(proto_addr_t *pa, int n)
    }
 
    for (int i = 0; i < n; i++)
-      pa->list[i].mutex = pa->mutex;
+      pthread_mutex_init(&pa->list[i].mutex, NULL);
 
    pa->size = n;
    return 0;
@@ -177,15 +177,19 @@ int get_addr_index(const proto_addr_t *pa, int family, const char *addr)
  * If the address table is full and the address could not be added, -1 is
  * returned.
  */
-static int update_entry0(proto_addr_t *pa, int family, const char *addr, int flags)
+static proto_addr_t *update_entry0(proto_addr_t *pa, int family, const char *addr, int flags)
 {
    int i;
+
+   // safety check
+   if (pa == NULL || addr == NULL || !family)
+      return NULL;
 
    // check if list is available at all
    if (!pa->size)
    {
       if (init_pa_list(pa, PA_MAX_ADDR_ENTRY) == -1)
-         return -1;
+         return NULL;
    }
 
    if ((i = get_addr_index(pa, family, addr)) >= pa->size)
@@ -193,7 +197,7 @@ static int update_entry0(proto_addr_t *pa, int family, const char *addr, int fla
       if ((i = get_empty_index(pa)) >= pa->size)
       {
          log_msg(LOG_ERR, "protocol address list full");
-         return -1;
+         return NULL;
       }
       pa->list[i].family = family;
       addr_copy(pa->list[i].addr, addr, family);
@@ -207,62 +211,20 @@ static int update_entry0(proto_addr_t *pa, int family, const char *addr, int fla
    pa->list[i].hits++;
    pa->list[i].flags |= flags;
 
-   return i;
+   return &pa->list[i];
 }
 
 
 /*! Thread-safe update of protocol address entry.
  * @see update_entry for parameter description.
  */
-int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
+proto_addr_t *update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
 {
-   pthread_mutex_lock(&pa->mutex);
-   int i = update_entry0(pa, family, addr, flags);
-   pthread_mutex_unlock(&pa->mutex);
-   return i;
-}
-
-
-/*! This function updates the mac address table with the address pair hwaddr/addr.
- * @param pa Pointer to protocol address list.
- * @param hwaddr Ethernet address.
- * @param family Address family of protocol address.
- * @param addr Pointer to protocol address.
- * @param flags Flags which are associated with this address (e.g. PA_ROUTER).
- * @return The function returns a valid index which is 0 <= index < pa->size.
- * If the address table is full and the address could not be added, -1 is
- * returned.
- */
-proto_addr_t *update_table(proto_addr_t *pa, const char *hwaddr, int family, const char *addr, int flags)
-{
-   int i, j;
-   proto_addr_t *_pa = pa;
-   short vlan = flags & 0xfff;
-   flags &= ~0xfff;
-
-   pthread_mutex_lock(&pa->mutex);
-   if ((i = update_entry0(pa, AF_PACKET, hwaddr, flags)) == -1)
-      goto ut_exit;
-
-   if (vlan)
-   {
-      j = i;
-      if ((i = update_entry0(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
-         goto ut_exit;
-      _pa = &pa->list[j];
-   }
-
-   if (family != AF_PACKET)
-   {
-      j = i;
-      if ((i = update_entry0(&_pa->list[i], family, addr, flags)) == -1)
-         goto ut_exit;
-      _pa = &pa->list[j];
-   }
-
-   ut_exit:
-   pthread_mutex_unlock(&pa->mutex);
-   return i == -1 ? NULL : &_pa->list[i];
+   proto_addr_t *pa0 = pa;
+   pthread_mutex_lock(&pa0->mutex);
+   pa = update_entry0(pa, family, addr, flags);
+   pthread_mutex_unlock(&pa0->mutex);
+   return pa;
 }
 
 
@@ -392,6 +354,7 @@ void pa_cleanup0(proto_addr_t *pa, int max_age)
    time_t t = time(NULL);
    int i, j;
 
+   pthread_mutex_lock(&pa->mutex);
    for (i = 0, j = 0; i < pa->size && j < pa->cnt; i++)
    {
       // ignore empty entries
@@ -417,6 +380,7 @@ void pa_cleanup0(proto_addr_t *pa, int max_age)
       pa->cnt--;
       j--;
    }
+   pthread_mutex_unlock(&pa->mutex);
 }
 
 
@@ -425,8 +389,6 @@ void pa_cleanup0(proto_addr_t *pa, int max_age)
  */
 void pa_cleanup(proto_addr_t *pa, int max_age)
 {
-   pthread_mutex_lock(&pa->mutex);
    pa_cleanup0(pa, max_age);
-   pthread_mutex_unlock(&pa->mutex);
 }
 

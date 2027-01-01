@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Bernhard R. Fischer.
+/* Copyright 2022-2027 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * between the 3 interfaces.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/27
+ *  \date 2027/01/01
  */
 
 #ifdef HAVE_CONFIG_H
@@ -82,7 +82,10 @@ int filter_in_inside(if_info_t *ii, char *buf, int len)
 
       ah = (struct ether_arp*) (eh + 1);
       if (ah->arp_hrd == htons(ARPHRD_ETHER) && ah->arp_pro == htons(ETHERTYPE_IP) && (ah->arp_op == htons(ARPOP_REQUEST) || ah->arp_op == htons(ARPOP_REPLY)) && HWADDR_CMP(ii->hwclient, eh->ether_src))
-         update_table(&ii->mtbl, (char*) eh->ether_src, AF_INET, (char*) ah->arp_spa, PA_CLIENT);
+      {
+         proto_addr_t *pa = update_entry(&ii->mtbl, AF_PACKET, (char*) eh->ether_src, PA_CLIENT);
+         update_entry(pa, AF_INET, (char*) ah->arp_spa, PA_CLIENT);
+      }
    }
 
    return FI_ACCEPT;
@@ -206,7 +209,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    struct iphdr *ih;
    struct ip6_hdr *i6h;
    struct icmp6_hdr *icmp6;
-   int family = AF_PACKET;
+   int family = 0;
    void *addr;
    //char addrstr[32];
    int flags = 0;
@@ -226,13 +229,11 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
 
    addr = eh->ether_src;
    ether_type = ntohs(eh->ether_type);
+   pa = update_entry(&ii->mtbl, AF_PACKET, addr, 0);
 
+   // ignore own frames
    if (!HWADDR_CMP(ii->hwaddr, addr))
-   {
-      //log_msg(LOG_DEBUG, "ignoring own frame on %s", ii->ifname);
       return FI_DROP;
-   }
-   //ether_ntoa_rz(addr, addrstr);
 
    if (ether_type == ETHERTYPE_VLAN)
    {
@@ -247,6 +248,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
       vlan = ntohs(*vh++) & 0x0fff;
       ether_type = ntohs(*vh);
       eh_data += 4;
+      pa = update_entry(pa, AF_VLAN, (char*) &vlan, 0);
    }
 
    switch (ether_type)
@@ -261,6 +263,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          {
             family = AF_INET;
             addr = ah->arp_spa;
+            pa = update_entry(pa, family, addr, 0);
          }
          break;
 
@@ -279,13 +282,13 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
 
          family = AF_INET;
          addr = &ih->saddr;
+         pa = update_entry(pa, family, addr, 0);
 
          char *next = (char*) ih + ih->ihl * 4;
          len -= ih->ihl * 4;
 
          if (ih->protocol == IPPROTO_UDP)
          {
-            pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
             handle_udp((struct udphdr*) next, len, addr, family, pa);
          }
          break;
@@ -317,6 +320,8 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
             {
                case ND_ROUTER_ADVERT:
                   flags = PA_ROUTER;
+                  // update ethernet address again to set router flag
+                  update_entry(&ii->mtbl, AF_PACKET, (char*) eh->ether_src, flags);
                   /* fall through */
                case ND_NEIGHBOR_SOLICIT:
                case ND_NEIGHBOR_ADVERT:
@@ -326,22 +331,20 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
                   addr = &i6h->ip6_src;
             }
          }
+
+         // update IPv6 address
+         pa = update_entry(pa, family, addr, flags);
+
          // check for UDP
-         else if (i6h->ip6_nxt == IPPROTO_UDP || family == AF_INET6)
+         if (i6h->ip6_nxt == IPPROTO_UDP || family == AF_INET6)
          {
             if (len < (int) sizeof(*i6h) + (int) sizeof(struct udphdr))
                break;
 
-            pa = update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
             handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family, pa);
          }
          break;
    }
-
-   if (pa == NULL)
-      update_table(&ii->mtbl, (char*) eh->ether_src, family, addr, flags | vlan);
-   //if (subfamily && pa != NULL)
-      //update_entry(pa, subfamily, subaddr, 0);
 
    return FI_ACCEPT;
 }

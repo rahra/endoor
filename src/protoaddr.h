@@ -79,7 +79,7 @@ proto_addr_t *update_table(proto_addr_t *, const char *, int , const char *, int
 void pa_cleanup(proto_addr_t *, int);
 int search_router(proto_addr_t *, char *);
 int search_client(proto_addr_t *, char *, char *);
-int update_entry(proto_addr_t *, int , const char *, int);
+proto_addr_t *update_entry(proto_addr_t *, int , const char *, int);
 int addr_size(int);
 int addr_cmp(const char *, const char *, int);
 
