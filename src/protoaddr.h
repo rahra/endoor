@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Bernhard R. Fischer.
+/* Copyright 2022-2027 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/29
+ *  \date 2027/01/01
  */
 
 #ifndef PROTOADDR_H
@@ -43,6 +43,8 @@
 #define PA_CLIENT 0x2000
 //! max length of proto address
 #define PA_ADDR_LEN 256
+//! default max entries in sub pa lists
+#define PA_MAX_ADDR_ENTRY 32
 
 /* All address families defined here should be greater than AF_MAX(46). */
 #define AF_VLAN 47
@@ -72,7 +74,7 @@ typedef struct proto_addr
 } proto_addr_t;
 
 
-int init_mac_table(proto_addr_t *, int , int );
+int init_pa_list(proto_addr_t *, int );
 proto_addr_t *update_table(proto_addr_t *, const char *, int , const char *, int );
 void pa_cleanup(proto_addr_t *, int);
 int search_router(proto_addr_t *, char *);

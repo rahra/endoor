@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Bernhard R. Fischer.
+/* Copyright 2022-2027 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * the cli.
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/30
+ *  \date 2027/01/01
  */
 
 #ifdef HAVE_CONFIG_H
@@ -386,6 +386,8 @@ int main(int argc, char **argv)
    new_state_table(&st, num_states);
 
    pthread_mutex_init(&ii[1].mutex, NULL);
+   pthread_mutex_init(&ii[1].mtbl.mutex, NULL);
+   init_pa_list(&ii[1].mtbl, 1024);
    init_socket(&ii[1]);
    ii[1].recvmsg = 1;
    ii[1].out = &ii[0];
@@ -398,6 +400,8 @@ int main(int argc, char **argv)
       printf("ill hwaddr: \"%s\"\n", hwrouter), exit(1);
 
    pthread_mutex_init(&ii[0].mutex, NULL);
+   pthread_mutex_init(&ii[0].mtbl.mutex, NULL);
+   init_pa_list(&ii[0].mtbl, 1024);
    if (strcmp(ii[0].ifname, "null"))
       init_socket(&ii[0]);
    ii[0].recvmsg = 1;
@@ -407,6 +411,8 @@ int main(int argc, char **argv)
    ii[0].if_maintainer = (void *(*)(void*)) inside_if_maintainer;
 
    pthread_mutex_init(&ii[2].mutex, NULL);
+   pthread_mutex_init(&ii[2].mtbl.mutex, NULL);
+   init_pa_list(&ii[2].mtbl, 1024);
    ii[2].fd = tun_alloc(ii[2].ifname, sizeof(ii[2].ifname));
    ii[2].out = &ii[1];
    ii[2].wfd = -1;

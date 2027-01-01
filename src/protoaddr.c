@@ -1,4 +1,4 @@
-/* Copyright 2022-2026 Bernhard R. Fischer.
+/* Copyright 2022-2027 Bernhard R. Fischer.
  *
  * This file is part of Endoor.
  *
@@ -20,7 +20,7 @@
  * address table).
  *
  *  \author Bernhard R. Fischer <bf@abenteuerland.at>
- *  \date 2026/12/29
+ *  \date 2027/01/01
  */
 
 #ifdef HAVE_CONFIG_H
@@ -55,32 +55,17 @@
  */
 int init_pa_list(proto_addr_t *pa, int n)
 {
+   log_msg(LOG_DEBUG, "initializing pa[%d]", n);
    if ((pa->list = calloc(n, sizeof(*pa))) == NULL)
    {
       log_msg(LOG_ERR, "calloc() failed: %s", strerror(errno));
       return -1;
    }
 
-   pa->size = n;
-   return 0;
-}
-
-
-/*! This function initializes and allocates memory for a mac address table of n
- * entries, each allowing m protocol addresses to be stored.
- * @param pa Pointer to empty protocol address struct.
- * @param n Number of elements that should be allocated for ethernet addresses.
- * @param m Number of protocol address entries (IP/IPV6) that each ethernet
- * address can be associated with.
- * @return On success, 0 is returned. In case of error, -1 is returned.
- */
-int init_mac_table(proto_addr_t *pa, int n, int m)
-{
-   if (init_pa_list(pa, n) == -1)
-      return -1;
    for (int i = 0; i < n; i++)
-      if (init_pa_list(&pa->list[i], m) == -1)
-         return -1;
+      pa->list[i].mutex = pa->mutex;
+
+   pa->size = n;
    return 0;
 }
 
@@ -183,6 +168,7 @@ int get_addr_index(const proto_addr_t *pa, int family, const char *addr)
 
 /*! This function updates an entry in the protocol address list. If no entry is
  * available yet, a new entry is created.
+ * This function is not thread-safe (use update_entry() instead).
  * @param pa Pointer to protocol address list.
  * @param family Address family of address.
  * @param addr Pointer to address.
@@ -191,14 +177,14 @@ int get_addr_index(const proto_addr_t *pa, int family, const char *addr)
  * If the address table is full and the address could not be added, -1 is
  * returned.
  */
-int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
+static int update_entry0(proto_addr_t *pa, int family, const char *addr, int flags)
 {
    int i;
 
    // check if list is available at all
    if (!pa->size)
    {
-      if (init_pa_list(pa, 1024) == -1)
+      if (init_pa_list(pa, PA_MAX_ADDR_ENTRY) == -1)
          return -1;
    }
 
@@ -225,6 +211,18 @@ int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
 }
 
 
+/*! Thread-safe update of protocol address entry.
+ * @see update_entry for parameter description.
+ */
+int update_entry(proto_addr_t *pa, int family, const char *addr, int flags)
+{
+   pthread_mutex_lock(&pa->mutex);
+   int i = update_entry0(pa, family, addr, flags);
+   pthread_mutex_unlock(&pa->mutex);
+   return i;
+}
+
+
 /*! This function updates the mac address table with the address pair hwaddr/addr.
  * @param pa Pointer to protocol address list.
  * @param hwaddr Ethernet address.
@@ -243,13 +241,13 @@ proto_addr_t *update_table(proto_addr_t *pa, const char *hwaddr, int family, con
    flags &= ~0xfff;
 
    pthread_mutex_lock(&pa->mutex);
-   if ((i = update_entry(pa, AF_PACKET, hwaddr, flags)) == -1)
+   if ((i = update_entry0(pa, AF_PACKET, hwaddr, flags)) == -1)
       goto ut_exit;
 
    if (vlan)
    {
       j = i;
-      if ((i = update_entry(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
+      if ((i = update_entry0(&pa->list[i], AF_VLAN, (char*) &vlan, flags)) == -1)
          goto ut_exit;
       _pa = &pa->list[j];
    }
@@ -257,7 +255,7 @@ proto_addr_t *update_table(proto_addr_t *pa, const char *hwaddr, int family, con
    if (family != AF_PACKET)
    {
       j = i;
-      if ((i = update_entry(&_pa->list[i], family, addr, flags)) == -1)
+      if ((i = update_entry0(&_pa->list[i], family, addr, flags)) == -1)
          goto ut_exit;
       _pa = &pa->list[j];
    }
