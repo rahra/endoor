@@ -2,6 +2,23 @@
 
 **Update 2026/12/30:** You may have a look at my new network monitoring service [NetLurk](https://github.com/rahra/netlurk) which interfaces with **Endoor**. It allows for a multi-network observation and lets you manage the devices in a modern UI.
 
+## Table of Contents
+
+1. **Endoor**
+   1. Table of Contents
+   1. Description
+1. **How to use Endoor for Pentesting and Infiltration**
+   1. Preparation
+   1. Starting Endoor
+1. **How to use Endoor as a Network Monitor**
+1. **API**
+1. **Command Line**
+1. **How Endoor Captures Network Addresses**
+   1. Endoor Address Types and Type Numbers
+   1. Endoor Address Hierarchy
+
+## Description
+
 Endoor is a powerful penetration testing tool which supports network
 reconnaissance and network infiltration.  Endoor is intended to be run on a
 small device with 2 Ethernet interfaces, such as a Raspberry Pi, and shall be
@@ -31,7 +48,7 @@ The following diagram depicts its general use-case.
                                ( attacker )
 ```
 
-# How to use Endoor for pentesting and infiltration
+# How to use Endoor for Pentesting and Infiltration
 
 As already said it is intended to be installed on a small device (the endoor
 device) on which endoor is run. The endoor device must have 2 Ethernet
@@ -146,7 +163,7 @@ Currently this is TCP, UDP, and ICMP echo requests.
 
 But that's more than enough for now, you can e.g. `nmap` through it ;)
 
-# How to use Endoor as network monitor
+# How to use Endoor as a Network Monitor
 
 Endoor can be used as a passive network monitor and can be run on any Linux server
 in your network. The difference between the infiltration mode and the monitor
@@ -210,6 +227,41 @@ ping is pretty "loud". So use it carefully if you are conducting a pentest.
 
 Endoor is basically absolutely passive and does not send any frames by itself (except
 you force it to do an ARP ping).
+
+# How Endoor Captures Network Addresses
+
+Endoor reads all incoming frames, analyzes their contents and builds a hierarchical network address table. The hierarchy roughly reflects the encapsulation level where the MAC addresses are on the top level. Each address is associated with a `type` and a UNIX timestamp which is the time when this address was last seen. Each address can then have a list of sub-addresses associated with it. For example if a host has an IP and an IPv6 address then there is the MAC address on the top level and below there are two entries, one for the IP address and one for the IPv6 address.
+
+Here is the current list of addresses and how they are found. Again, Endoor looks at incoming frames.
+
+- MAC address. The source MAC address of all frames is registered.
+- VLAN id. If frame data is encapsulated in a VLAN (`ether_type == 0x8100`), the VLAN id (1-4095) is registered as address.
+- IP address. If the frame destination address is a broadcast/multicast, the source IP address is registered (except it is `0.0.0.0`).
+- IPv6 address. If the frame destination address is a broadcast/multicast, the source IPv6 address is registered (except it is `::`).
+- If there are UDP broadcasts for destination port 137 or 5353, the datagrams are decoded and names extracted (type `A`, `AAAA`, and `PTR`).
+
+## Endoor Address Types and Type Numbers
+
+Here are the address type values as they appear in Endoor's output (JSON and CLI).
+
+| Type | Network Address |
+| - | - |
+| 2 | IP address |
+| 10 | IPv6 address |
+| 17 | MAC address |
+| 47 | VLAN id |
+| 137 | NetBIOS name |
+| 5353 | mDNS name |
+
+## Endoor Address Hierarchy
+
+This is the network address hierarchy. Square brackets denote optional hierarchy levels.
+
+```
+(17) -> [ (47) ] -> (2)
+                    (10) -> (137)
+                            (5353)
+```
 
 # Detectability
 
