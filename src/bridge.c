@@ -211,14 +211,12 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
    struct icmp6_hdr *icmp6;
    int family = 0;
    void *addr;
-   //char addrstr[32];
    int flags = 0;
    short vlan = 0;
    int ether_type;
-
+   char * next = NULL;
    proto_addr_t *pa = NULL;
-   char subaddr[PA_ADDR_LEN];
-   int subfamily = 0;
+   int protocol;
 
    if (len < (int) sizeof(*eh))
    {
@@ -284,13 +282,9 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          addr = &ih->saddr;
          pa = update_entry(pa, family, addr, 0);
 
-         char *next = (char*) ih + ih->ihl * 4;
+         next = (char*) ih + ih->ihl * 4;
          len -= ih->ihl * 4;
-
-         if (ih->protocol == IPPROTO_UDP)
-         {
-            handle_udp((struct udphdr*) next, len, addr, family, pa);
-         }
+         protocol = ih->protocol;
          break;
 
       case ETHERTYPE_IPV6:
@@ -335,16 +329,14 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
          // update IPv6 address
          pa = update_entry(pa, family, addr, flags);
 
-         // check for UDP
-         if (i6h->ip6_nxt == IPPROTO_UDP || family == AF_INET6)
-         {
-            if (len < (int) sizeof(*i6h) + (int) sizeof(struct udphdr))
-               break;
-
-            handle_udp((struct udphdr*) (i6h + 1), len - sizeof(*i6h), addr, family, pa);
-         }
+         next = (char*) (i6h + 1);
+         len -= sizeof(*i6h);
+         protocol = i6h->ip6_nxt;
          break;
    }
+
+   if (next != NULL && protocol == IPPROTO_UDP)
+      handle_udp((struct udphdr*) next, len, addr, family, pa);
 
    return FI_ACCEPT;
 }
