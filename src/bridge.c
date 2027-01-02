@@ -257,7 +257,7 @@ int proc_src_addr(if_info_t *ii, const char *buf, int len)
 
          //log_msg(LOG_DEBUG, "%s: src = %s, ethertype = 0x%04x", ii->ifname, addrstr, ntohs(eh->ether_type));
          ah = (struct ether_arp*) eh_data;
-         if (ah->arp_hrd == htons(ARPHRD_ETHER) && ah->arp_pro == htons(ETHERTYPE_IP) && (ah->arp_op == htons(ARPOP_REQUEST) || ah->arp_op == htons(ARPOP_REPLY)))
+         if (ah->arp_hrd == htons(ARPHRD_ETHER) && ah->arp_pro == htons(ETHERTYPE_IP) && (ah->arp_op == htons(ARPOP_REQUEST) || ah->arp_op == htons(ARPOP_REPLY)) && *((uint32_t*) ah->arp_spa) != INADDR_ANY)
          {
             family = AF_INET;
             addr = ah->arp_spa;
